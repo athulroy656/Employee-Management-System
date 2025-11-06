@@ -1,0 +1,10 @@
+{% extends 'employee/base.html' %}
+
+{% block content %}
+<div class="attendance-container">
+    <h2>{% block attendance_title %}Attendance{% endblock %}</h2>
+    {% block attendance_filters %}{% endblock %}
+    {% block attendance_table %}{% endblock %}
+    {% block attendance_extra %}{% endblock %}
+</div>
+{% endblock %} 

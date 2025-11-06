@@ -1,0 +1,435 @@
+{% extends 'employee/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="feature-card">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h4 class="text-accent mb-0">Leave Requests Management</h4>
+                    <div class="btn-group">
+                        <a href="{% url 'hr_dashboard' %}" class="btn custom-btn-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to Dashboard
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Filter Section -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="search-box">
+                            <input type="text" id="searchInput" class="form-control" placeholder="Search by employee name...">
+                            <i class="fas fa-search search-icon"></i>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <select id="statusFilter" class="form-select" onchange="applyFilters()">
+                            <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Statuses</option>
+                            <option value="Pending" {% if status_filter == 'Pending' %}selected{% endif %}>Pending</option>
+                            <option value="Approved" {% if status_filter == 'Approved' %}selected{% endif %}>Approved</option>
+                            <option value="Rejected" {% if status_filter == 'Rejected' %}selected{% endif %}>Rejected</option>
+                            <option value="Early_Return_Pending" {% if status_filter == 'Early_Return_Pending' %}selected{% endif %}>Early Return</option>
+                            <option value="Cancelled_Pending" {% if status_filter == 'Cancelled_Pending' %}selected{% endif %}>Cancellation</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select id="leaveTypeFilter" class="form-select" onchange="applyFilters()">
+                            <option value="all">All Leave Types</option>
+                            <option value="Annual">Annual Leave</option>
+                            <option value="Sick">Sick Leave</option>
+                            <option value="Personal">Personal Leave</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button id="applyFilters" class="btn custom-btn-primary w-100">
+                            <i class="fas fa-filter"></i> Apply
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Leave Requests Table -->
+                <div class="leave-requests-container">
+                    <table class="custom-dark-table">
+                        <thead>
+                            <tr>
+                                <th>Employee</th>
+                                <th>Leave Type</th>
+                                <th>Duration</th>
+                                <th>Dates</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for leave in leave_requests %}
+                            <tr class="{% if leave.status == 'PENDING' %}status-pending{% elif leave.status == 'APPROVED' %}status-approved{% elif leave.status == 'REJECTED' %}status-rejected{% endif %}">
+                                <td>
+                                    <div class="employee-info">
+                                        {% if leave.employee.profile_picture %}
+                                        <img src="{{ leave.employee.profile_picture.url }}" alt="Profile" class="employee-avatar">
+                                        {% else %}
+                                        <div class="employee-avatar-placeholder">
+                                            {{ leave.employee.first_name|slice:":1" }}{{ leave.employee.last_name|slice:":1" }}
+                                        </div>
+                                        {% endif %}
+                                        <div>
+                                            <div class="employee-name">{{ leave.employee.first_name }} {{ leave.employee.last_name }}</div>
+                                            <div class="employee-id">ID: {{ leave.employee.id }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>{{ leave.leave_type.name }}</td>
+                                <td>{{ leave.end_date|timeuntil:leave.start_date|default:"1 day" }}</td>
+                                <td>{{ leave.start_date|date:"M d, Y" }} - {{ leave.end_date|date:"M d, Y" }}</td>
+                                <td>
+                                    <div class="reason-container">
+                                        <span class="reason-text">{{ leave.reason|truncatechars:30 }}</span>
+                                        <button type="button" class="btn btn-sm btn-info view-reason-btn" data-bs-toggle="modal" data-bs-target="#reasonModal" data-reason="{{ leave.reason }}">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="status-badge status-{{ leave.status|lower }}">
+                                        {% if leave.status == 'Early_Return_Pending' %}Early Return
+                                        {% elif leave.status == 'Cancelled_Pending' %}Cancellation
+                                        {% else %}{{ leave.status }}{% endif %}
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if leave.status == 'Pending' %}
+                                    <div class="action-buttons">
+                                        <a href="{% url 'manage_leave' leave.id 'approve' %}" class="approve-btn" data-bs-toggle="tooltip" title="Approve Leave">
+                                            <i class="fas fa-check"></i>
+                                        </a>
+                                        <a href="{% url 'manage_leave' leave.id 'reject' %}" class="reject-btn" data-bs-toggle="tooltip" title="Reject Leave">
+                                            <i class="fas fa-times"></i>
+                                        </a>
+                                    </div>
+                                    
+                                    {% elif leave.status == 'Early_Return_Pending' %}
+                                    <div class="action-buttons">
+                                        <a href="{% url 'manage_leave' leave.id 'approve_early_return' %}" class="approve-btn" data-bs-toggle="tooltip" title="Approve Early Return">
+                                            <i class="fas fa-check"></i> Approve Return
+                                        </a>
+                                        <a href="{% url 'manage_leave' leave.id 'reject_early_return' %}" class="reject-btn" data-bs-toggle="tooltip" title="Reject Early Return">
+                                            <i class="fas fa-times"></i> Reject Return
+                                        </a>
+                                    </div>
+                                    
+                                    {% elif leave.status == 'Cancelled_Pending' %}
+                                    <div class="action-buttons">
+                                        <a href="{% url 'manage_leave' leave.id 'approve_cancellation' %}" class="approve-btn" data-bs-toggle="tooltip" title="Approve Cancellation">
+                                            <i class="fas fa-check"></i> Approve Cancel
+                                        </a>
+                                        <a href="{% url 'manage_leave' leave.id 'reject_cancellation' %}" class="reject-btn" data-bs-toggle="tooltip" title="Reject Cancellation">
+                                            <i class="fas fa-times"></i> Reject Cancel
+                                        </a>
+                                    </div>
+                                    {% else %}
+                                    <div class="no-actions">No actions available</div>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="7" class="empty-message">No leave requests found</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Reason View Modal -->
+<div class="modal fade" id="reasonModal" tabindex="-1" aria-labelledby="reasonModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="reasonModalLabel">Leave Reason</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="reason-full-text" id="reasonFullText"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl)
+        })
+        
+        // View Reason Button Click
+        document.querySelectorAll('.view-reason-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const reason = this.getAttribute('data-reason');
+                document.getElementById('reasonFullText').textContent = reason;
+            });
+        });
+    });
+</script>
+
+<style>
+/* Custom dark table design */
+.leave-requests-container {
+    overflow-x: auto;
+    background-color: #1a1a1a;
+    border-radius: 8px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.custom-dark-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: #ffffff;
+}
+
+.custom-dark-table thead tr {
+    background-color: #111827;
+    border-bottom: 2px solid #66FCF1;
+}
+
+.custom-dark-table th {
+    padding: 15px;
+    text-align: left;
+    font-weight: bold;
+    color: #66FCF1;
+    text-transform: uppercase;
+    font-size: 14px;
+}
+
+.custom-dark-table td {
+    padding: 12px 15px;
+    border-bottom: 1px solid #333;
+    color: #ffffff;
+}
+
+.custom-dark-table tbody tr:hover {
+    background-color: #2c2c2c;
+}
+
+/* Status row colors */
+.status-pending {
+    background-color: rgba(255, 193, 7, 0.15);
+}
+
+.status-approved {
+    background-color: rgba(25, 135, 84, 0.15);
+}
+
+.status-rejected {
+    background-color: rgba(220, 53, 69, 0.15);
+}
+
+/* Employee info styling */
+.employee-info {
+    display: flex;
+    align-items: center;
+}
+
+.employee-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    margin-right: 10px;
+    object-fit: cover;
+}
+
+.employee-avatar-placeholder {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    margin-right: 10px;
+    background: rgba(102, 252, 241, 0.2);
+    color: #66FCF1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+
+.employee-name {
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.employee-id {
+    font-size: 12px;
+    color: #aaaaaa;
+}
+
+/* Status badges */
+.status-badge {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-weight: bold;
+    text-align: center;
+    width: 100px;
+}
+
+.status-pending {
+    background-color: #ffc107;
+    color: #000000;
+}
+
+.status-approved {
+    background-color: #198754;
+    color: #ffffff;
+}
+
+.status-rejected {
+    background-color: #dc3545;
+    color: #ffffff;
+}
+
+/* Reason container and text */
+.reason-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.reason-text {
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #ffffff;
+}
+
+.view-reason-btn {
+    padding: 2px 8px;
+    font-size: 12px;
+    background-color: #17a2b8;
+    border: none;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.view-reason-btn:hover {
+    background-color: #138496;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.reason-full-text {
+    padding: 15px;
+    background-color: #2c3e50;
+    border-radius: 5px;
+    color: #ffffff;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+/* Action buttons */
+.action-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.action-buttons a {
+    padding: 5px 10px;
+    border-radius: 4px;
+    color: #ffffff;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.3s ease;
+}
+
+.approve-btn {
+    background-color: #198754;
+}
+
+.approve-btn:hover {
+    background-color: #0d6e3f;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.reject-btn {
+    background-color: #dc3545;
+}
+
+.reject-btn:hover {
+    background-color: #bb2d3b;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.no-actions {
+    color: #888888;
+    font-style: italic;
+}
+
+/* Empty message */
+.empty-message {
+    padding: 2rem;
+    color: #a0a0a0;
+    font-style: italic;
+    background-color: rgba(8, 9, 12, 0.9);
+    text-align: center;
+}
+</style>
+
+<script>
+// Initialize tooltips
+document.addEventListener('DOMContentLoaded', function() {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    });
+    
+    // Search functionality
+    document.getElementById('searchInput').addEventListener('keyup', filterTable);
+    document.getElementById('applyFilters').addEventListener('click', applyFilters);
+});
+
+function applyFilters() {
+    const status = document.getElementById('statusFilter').value;
+    const leaveType = document.getElementById('leaveTypeFilter').value;
+    
+    // Redirect with query parameters
+    window.location.href = `{% url 'view_leave_requests' %}?status=${status}&type=${leaveType}`;
+}
+
+function filterTable() {
+    const searchInput = document.getElementById('searchInput');
+    const filter = searchInput.value.toUpperCase();
+    const table = document.querySelector('.custom-table');
+    const tr = table.getElementsByTagName('tr');
+    
+    for (let i = 1; i < tr.length; i++) {
+        const employeeNameCell = tr[i].getElementsByTagName('td')[0];
+        if (employeeNameCell) {
+            const employeeName = employeeNameCell.textContent || employeeNameCell.innerText;
+            if (employeeName.toUpperCase().indexOf(filter) > -1) {
+                tr[i].style.display = '';
+            } else {
+                tr[i].style.display = 'none';
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

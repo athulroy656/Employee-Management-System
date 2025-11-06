@@ -1,0 +1,675 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="edit-profile-container">
+    <div class="profile-header">
+        <div class="profile-cover">
+            <div class="profile-avatar-wrapper">
+                <div class="profile-avatar">
+                    {% if employee.profile_picture %}
+                        <img src="{{ employee.profile_picture.url }}" alt="{{ employee.first_name }}'s Profile Picture" class="avatar-image">
+                    {% else %}
+                        <div class="avatar-placeholder">
+                            <span>{{ employee.first_name|make_list|first }}{{ employee.last_name|make_list|first }}</span>
+                        </div>
+                    {% endif %}
+                    <div class="avatar-overlay">
+                        <label for="profile-picture-input" class="avatar-upload">
+                            <i class="fas fa-camera"></i>
+                            <span class="upload-text">Change Photo</span>
+                        </label>
+                        <form id="profile-picture-form" method="post" enctype="multipart/form-data" style="display: none;">
+                            {% csrf_token %}
+                            <input type="file" id="profile-picture-input" name="profile_picture" accept="image/*">
+                        </form>
+                    </div>
+                </div>
+                <div class="profile-info">
+                    <h1>{{ employee.first_name }} {{ employee.last_name }}</h1>
+                    <p class="job-title">
+                        <i class="fas fa-briefcase"></i>
+                        {% if employee.job_title %}
+                            {{ employee.job_title }}
+                        {% else %}
+                            Position Pending
+                        {% endif %}
+                    </p>
+                    <p class="department">
+                        <i class="fas fa-building"></i>
+                        {% if employee.department %}
+                            {{ employee.department }}
+                        {% else %}
+                            Department Pending
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="profile-form-container">
+        <!-- Personal Information Section -->
+        <div class="form-section">
+            <div class="section-header">
+                <i class="fas fa-user"></i>
+                <h3>Personal Information</h3>
+            </div>
+            
+            <div class="info-grid">
+                <div class="info-group">
+                    <label>First Name</label>
+                    <div class="info-value">
+                        <i class="fas fa-user-circle"></i>
+                        <span>{{ employee.first_name }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>Last Name</label>
+                    <div class="info-value">
+                        <i class="fas fa-user-circle"></i>
+                        <span>{{ employee.last_name }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>Email Address</label>
+                    <div class="info-value">
+                        <i class="fas fa-envelope"></i>
+                        <span>{{ employee.email }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>Phone Number</label>
+                    <div class="info-value">
+                        <i class="fas fa-phone"></i>
+                        <span>{{ employee.phone_number|default:"Not provided" }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>Date of Birth</label>
+                    <div class="info-value">
+                        <i class="fas fa-calendar"></i>
+                        <span>{{ employee.dob|date:"F d, Y"|default:"Not provided" }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>Gender</label>
+                    <div class="info-value">
+                        <i class="fas fa-venus-mars"></i>
+                        <span>{{ employee.gender|default:"Not provided" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Professional Information Section -->
+        <div class="form-section">
+            <div class="section-header">
+                <i class="fas fa-briefcase"></i>
+                <h3>Professional Information</h3>
+            </div>
+            
+            <div class="info-grid">
+                <div class="info-group">
+                    <label>Department</label>
+                    <div class="info-value">
+                        <i class="fas fa-building"></i>
+                        <span>{{ employee.department|default:"Not assigned" }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>Job Title</label>
+                    <div class="info-value">
+                        <i class="fas fa-id-badge"></i>
+                        <span>{{ employee.job_title|default:"Not assigned" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contact Information Section -->
+        <div class="form-section">
+            <div class="section-header">
+                <i class="fas fa-map-marker-alt"></i>
+                <h3>Contact Information</h3>
+            </div>
+            
+            <div class="info-grid">
+                <div class="info-group">
+                    <label>Address</label>
+                    <div class="info-value">
+                        <i class="fas fa-home"></i>
+                        <span>{{ employee.address|default:"Not provided" }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>City</label>
+                    <div class="info-value">
+                        <i class="fas fa-city"></i>
+                        <span>{{ employee.city|default:"Not provided" }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>State</label>
+                    <div class="info-value">
+                        <i class="fas fa-map"></i>
+                        <span>{{ employee.state|default:"Not provided" }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>Country</label>
+                    <div class="info-value">
+                        <i class="fas fa-globe"></i>
+                        <span>{{ employee.country|default:"Not provided" }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>Zip Code</label>
+                    <div class="info-value">
+                        <i class="fas fa-mail-bulk"></i>
+                        <span>{{ employee.zip_code|default:"Not provided" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Emergency Contact Section -->
+        <div class="form-section">
+            <div class="section-header">
+                <i class="fas fa-ambulance"></i>
+                <h3>Emergency Contact</h3>
+            </div>
+            
+            <div class="info-grid">
+                <div class="info-group">
+                    <label>Emergency Contact Name</label>
+                    <div class="info-value">
+                        <i class="fas fa-user-md"></i>
+                        <span>{{ employee.emergency_contact_name|default:"Not provided" }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>Emergency Contact Phone</label>
+                    <div class="info-value">
+                        <i class="fas fa-phone-alt"></i>
+                        <span>{{ employee.emergency_contact_phone|default:"Not provided" }}</span>
+                    </div>
+                </div>
+
+                <div class="info-group">
+                    <label>Relationship</label>
+                    <div class="info-value">
+                        <i class="fas fa-heart"></i>
+                        <span>{{ employee.emergency_contact_relationship|default:"Not provided" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="form-actions">
+            <a href="{% url 'edit_profile' %}" class="btn btn-primary">
+                <i class="fas fa-edit"></i> Edit Profile
+            </a>
+            <a href="{% url 'employee_dashboard' %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+.edit-profile-container {
+    max-width: 1200px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+}
+
+.profile-header {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.profile-cover {
+    background: linear-gradient(135deg, #0f172a, #334155);
+    height: 250px;
+    width: 100%;
+    border-radius: 10px 10px 0 0;
+    position: relative;
+    margin-bottom: 40px;
+}
+
+.profile-avatar-wrapper {
+    position: absolute;
+    left: 50%;
+    bottom: -60px;
+    transform: translateX(-50%);
+    text-align: center;
+    width: 100%;
+}
+
+.profile-avatar {
+    position: relative;
+    width: 180px;
+    height: 180px;
+    margin: 0 auto;
+    border: 4px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    background: #fff;
+    transition: transform 0.3s ease;
+}
+
+.profile-avatar:hover {
+    transform: scale(1.02);
+}
+
+.avatar-image {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.avatar-placeholder {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: linear-gradient(45deg, #3498db, #2980b9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3rem;
+    font-weight: bold;
+    color: white;
+    text-transform: uppercase;
+}
+
+.avatar-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    cursor: pointer;
+}
+
+.profile-avatar:hover .avatar-overlay {
+    opacity: 1;
+}
+
+.avatar-upload {
+    color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.avatar-upload i {
+    font-size: 1.8rem;
+    margin-bottom: 5px;
+}
+
+.upload-text {
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.profile-info {
+    margin-top: 70px;
+    text-align: center;
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.profile-info h1 {
+    color: #2c3e50;
+    font-size: 2rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+.profile-info .job-title {
+    color: #3498db;
+    font-size: 1.1rem;
+    font-weight: 500;
+    margin-bottom: 8px;
+    display: inline-block;
+    background: #f8f9fa;
+    padding: 5px 15px;
+    border-radius: 20px;
+}
+
+.profile-info .department {
+    color: #7f8c8d;
+    font-size: 1rem;
+    background: #f8f9fa;
+    padding: 5px 15px;
+    border-radius: 20px;
+    display: inline-block;
+}
+
+.profile-form-container {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 0 20px rgba(0,0,0,0.1);
+    padding: 2rem;
+}
+
+.form-section {
+    margin-bottom: 2rem;
+    padding: 1.5rem;
+    background: #f8f9fa;
+    border-radius: 8px;
+}
+
+.section-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #e9ecef;
+}
+
+.section-header i {
+    font-size: 1.5rem;
+    color: #3498db;
+    margin-right: 0.5rem;
+}
+
+.section-header h3 {
+    color: #2c3e50;
+    margin: 0;
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.5rem;
+}
+
+.info-group {
+    margin-bottom: 1rem;
+}
+
+.info-group label {
+    display: block;
+    color: #7f8c8d;
+    margin-bottom: 0.5rem;
+    font-weight: 500;
+}
+
+.info-value {
+    display: flex;
+    align-items: center;
+    padding: 0.75rem;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.info-value i {
+    color: #3498db;
+    margin-right: 0.75rem;
+    font-size: 1.1rem;
+}
+
+.info-value span {
+    color: #2c3e50;
+    font-size: 1rem;
+}
+
+.form-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    margin-top: 2rem;
+}
+
+.btn {
+    padding: 0.75rem 1.5rem;
+    border-radius: 6px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: all 0.3s ease;
+}
+
+.btn-primary {
+    background: #3498db;
+    color: #fff;
+    border: none;
+}
+
+.btn-primary:hover {
+    background: #2980b9;
+    transform: translateY(-2px);
+}
+
+.btn-secondary {
+    background: #95a5a6;
+    color: #fff;
+    border: none;
+}
+
+.btn-secondary:hover {
+    background: #7f8c8d;
+    transform: translateY(-2px);
+}
+
+@media (max-width: 768px) {
+    .info-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .form-actions {
+        flex-direction: column;
+    }
+    
+    .btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+/* Alert styles */
+.alert {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 15px 25px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: slideIn 0.3s ease;
+}
+
+.alert-success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.alert-danger {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.alert i {
+    font-size: 1.2rem;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes slideOut {
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+}
+
+.alert.fade-out {
+    animation: slideOut 0.3s ease forwards;
+}
+
+/* Loading indicator */
+.loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(255, 255, 255, 0.8);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.loading-spinner {
+    width: 50px;
+    height: 50px;
+    border: 5px solid #f3f3f3;
+    border-top: 5px solid #3498db;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+</style>
+
+<!-- Loading overlay -->
+<div class="loading-overlay">
+    <div class="loading-spinner"></div>
+</div>
+
+<script>
+document.getElementById('profile-picture-input').addEventListener('change', function(e) {
+    if (this.files && this.files[0]) {
+        const file = this.files[0];
+        
+        // Validate file type
+        if (!file.type.startsWith('image/')) {
+            showAlert('error', 'Please select an image file.');
+            return;
+        }
+        
+        // Validate file size (max 5MB)
+        if (file.size > 5 * 1024 * 1024) {
+            showAlert('error', 'Image size should be less than 5MB.');
+            return;
+        }
+
+        // Show loading overlay
+        document.querySelector('.loading-overlay').style.display = 'flex';
+        
+        const form = document.getElementById('profile-picture-form');
+        const formData = new FormData(form);
+        
+        fetch('{% url "update_profile_picture" %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            // Hide loading overlay
+            document.querySelector('.loading-overlay').style.display = 'none';
+            
+            if (data.success) {
+                // Update the profile picture
+                const avatarImage = document.querySelector('.avatar-image');
+                if (document.querySelector('.avatar-placeholder')) {
+                    // Replace placeholder with actual image
+                    const avatar = document.querySelector('.profile-avatar');
+                    avatar.innerHTML = `
+                        <img src="${data.profile_picture_url}" alt="Profile Picture" class="avatar-image">
+                        <div class="avatar-overlay">
+                            <label for="profile-picture-input" class="avatar-upload">
+                                <i class="fas fa-camera"></i>
+                                <span class="upload-text">Change Photo</span>
+                            </label>
+                        </div>
+                    `;
+                } else {
+                    avatarImage.src = data.profile_picture_url;
+                }
+                
+                showAlert('success', 'Profile picture updated successfully!');
+            } else {
+                showAlert('error', 'Error updating profile picture. Please try again.');
+            }
+        })
+        .catch(error => {
+            // Hide loading overlay
+            document.querySelector('.loading-overlay').style.display = 'none';
+            console.error('Error:', error);
+            showAlert('error', 'Error updating profile picture. Please try again.');
+        });
+    }
+});
+
+function showAlert(type, message) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type === 'success' ? 'success' : 'danger'}`;
+    alertDiv.innerHTML = `
+        <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+        ${message}
+    `;
+    document.body.appendChild(alertDiv);
+    
+    // Remove alert after 3 seconds with animation
+    setTimeout(() => {
+        alertDiv.classList.add('fade-out');
+        setTimeout(() => alertDiv.remove(), 300);
+    }, 3000);
+}
+</script>
+{% endblock %}

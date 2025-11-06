@@ -1,0 +1,929 @@
+{% extends 'employee/base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block extra_css %}
+<!-- Add Toastify CSS -->
+<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css" />
+<style>
+    .custom-progress-bar {
+        background-image: linear-gradient(135deg, #66FCF1, #45A29E);
+        border-radius: 4px;
+        box-shadow: 0 0 8px rgba(102, 252, 241, 0.5);
+    }
+    
+    .custom-progress {
+        background-color: rgba(0, 0, 0, 0.5);
+        border: 1px solid rgba(102, 252, 241, 0.3);
+    }
+    
+    .leave-type-cell {
+        font-weight: 600;
+        color: var(--accent-color);
+        border-left: 3px solid var(--accent-color);
+        padding-left: 1rem;
+        background-color: rgba(8, 9, 12, 0.95);
+    }
+    
+    .dark-cell {
+        background-color: rgba(8, 9, 12, 0.95);
+    }
+    
+    .days-text {
+        color: var(--accent-color);
+    }
+    
+    .dark-tbody {
+        background-color: rgba(8, 9, 12, 0.9);
+    }
+    
+    .dark-th {
+        background-color: rgba(0, 0, 0, 0.5);
+        color: var(--accent-color);
+        border-bottom: 2px solid var(--accent-color);
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize progress bars with ARIA attributes and set width
+        document.querySelectorAll('.progress-bar').forEach(function(bar) {
+            const value = bar.getAttribute('data-value');
+            const min = bar.getAttribute('data-min');
+            const max = bar.getAttribute('data-max');
+            const width = bar.getAttribute('data-width');
+            
+            if (value) bar.setAttribute('aria-valuenow', value);
+            if (min) bar.setAttribute('aria-valuemin', min);
+            if (max) bar.setAttribute('aria-valuemax', max);
+            if (width) bar.style.width = width + '%';
+        });
+    });
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container container-fluid py-4">
+    <!-- Top Status Bar Section -->
+    <div class="container-fluid py-3 mb-4">
+        <div class="row">
+            {% if user.employee.is_restricted %}
+            <div class="col-12 mb-3">
+                <div class="alert alert-danger">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-exclamation-circle fa-2x"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h5 class="alert-heading">Account Restricted - Contact HR</h5>
+                            <p class="mb-0">Your account has been restricted due to {{ user.employee.missed_checkouts }} missed check-outs. Please contact HR to resolve this issue.</p>
+                        </div>
+                        <div class="flex-shrink-0">
+                            <a href="#" class="btn btn-outline-light btn-sm">Contact HR</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% elif user.employee.missed_checkouts > 0 %}
+            <div class="col-12 mb-3">
+                <div class="alert alert-warning">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-exclamation-triangle fa-2x"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h5 class="alert-heading">Missed Check-Out Warning</h5>
+                            <p class="mb-0">You have {{ user.employee.missed_checkouts }} missed check-out(s). After 3 missed check-outs, your account will be restricted.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if is_deactivated %}
+    <div class="alert alert-warning alert-dismissible fade show animate__animated animate__fadeIn" role="alert">
+        <strong>Your account is currently deactivated.</strong> Please contact HR for assistance.
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endif %}
+
+    <div class="row">
+        <!-- Profile Section -->
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 animate__animated animate__fadeInLeft">
+                <div class="card-body text-center">
+                    <div class="profile-picture-container mb-3">
+                        <div class="profile-picture-wrapper">
+                            {% if employee.profile_picture %}
+                                <img src="{{ employee.profile_picture.url }}" alt="Profile Picture" class="profile-picture rounded-circle">
+                            {% else %}
+                                <img src="{% static 'images/default-profile.png' %}" alt="Default Profile" class="profile-picture rounded-circle">
+                            {% endif %}
+                            <div class="profile-status-indicator"></div>
+                        </div>
+                        {% if not is_deactivated %}
+                        <div class="mt-3">
+                            <form id="profile-picture-form" enctype="multipart/form-data">
+                                {% csrf_token %}
+                                <input type="file" id="profile-picture-input" name="profile_picture" accept="image/*" class="d-none">
+                                <button type="button" class="btn btn-sm btn-outline-primary ripple-effect" onclick="document.getElementById('profile-picture-input').click()">
+                                    <i class="fas fa-camera"></i> Change Picture
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <h5 class="card-title text-accent">{{ employee.first_name }} {{ employee.last_name }}</h5>
+                    <p class="card-text employee-info"><strong>{{ employee.department }} - {{ employee.job_title }}</strong></p>
+                    <p class="card-text employee-id"><small>Employee ID: {{ employee.employee_id }}</small></p>
+                    
+                    <!-- Employment Status Badge -->
+                    <div class="mb-3">
+                        {% if employee.employment_status == 'PROBATION' %}
+                        <span class="badge bg-warning">Employment Status: On Probation</span>
+                        {% elif employee.employment_status == 'PERMANENT' %}
+                        <span class="badge bg-success">Employment Status: Permanent</span>
+                        {% elif employee.employment_status == 'ON_LEAVE' %}
+                        <!-- Show both original status and on leave status -->
+                        {% if previous_status == 'PROBATION' %}
+                        <span class="badge bg-warning">Employment Status: On Probation</span>
+                        {% else %}
+                        <span class="badge bg-success">Employment Status: Permanent</span>
+                        {% endif %}
+                        <span class="badge bg-primary ms-1">On Leave</span>
+                        {% endif %}
+                        
+                        {% if active_leave %}
+                        <span class="badge bg-danger ms-1">Approved Leave: {{ active_leave.start_date|date:"d M" }} - {{ active_leave.end_date|date:"d M" }}</span>
+                        {% endif %}
+                    </div>
+                    
+                    {% if not is_deactivated %}
+                    <div class="mt-3">
+                        <a href="{% url 'edit_profile' %}" class="btn btn-primary btn-sm ripple-effect">
+                            <i class="fas fa-edit"></i> Edit Profile
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="col-md-8 mb-4">
+            <div class="card h-100 animate__animated animate__fadeInRight" style="border: 2px solid var(--accent-color); background-color: rgba(8, 9, 12, 0.9);">
+                <div class="card-header" style="background: linear-gradient(135deg, #1a2236, #0B0C10); border-bottom: 2px solid var(--accent-color); padding: 1rem;">
+                    <h5 class="card-title mb-0" style="color: var(--accent-color); font-weight: 700; font-size: 1.2rem; text-shadow: 0 0 10px rgba(102, 252, 241, 0.5);">Quick Actions</h5>
+                </div>
+                <div class="card-body" style="background-color: rgba(8, 9, 12, 0.85); padding: 1.5rem;">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <a href="{% url 'contact_hr' %}" class="quick-action-btn btn btn-outline-primary w-100" style="background: rgba(11, 12, 16, 0.8); border: 2px solid var(--accent-color); color: var(--accent-color); font-weight: 600; padding: 0.75rem 1rem; box-shadow: 0 0 10px rgba(102, 252, 241, 0.3); text-shadow: 0 0 5px rgba(102, 252, 241, 0.5);">
+                                <i class="fas fa-envelope" style="font-size: 1.1rem; margin-right: 0.5rem;"></i> Contact HR
+                            </a>
+                        </div>
+                        {% if not is_deactivated %}
+                        <div class="col-md-4">
+                            <a href="{% url 'check_in_out' %}" class="quick-action-btn btn btn-outline-success w-100" style="background: rgba(11, 12, 16, 0.8); border: 2px solid var(--accent-color); color: var(--accent-color); font-weight: 600; padding: 0.75rem 1rem; box-shadow: 0 0 10px rgba(102, 252, 241, 0.3); text-shadow: 0 0 5px rgba(102, 252, 241, 0.5);">
+                                <i class="fas fa-clock" style="font-size: 1.1rem; margin-right: 0.5rem;"></i> Check In/Out
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <a href="{% url 'leave_management' %}" class="quick-action-btn btn btn-outline-info w-100" style="background: rgba(11, 12, 16, 0.8); border: 2px solid var(--accent-color); color: var(--accent-color); font-weight: 600; padding: 0.75rem 1rem; box-shadow: 0 0 10px rgba(102, 252, 241, 0.3); text-shadow: 0 0 5px rgba(102, 252, 241, 0.5);">
+                                <i class="fas fa-calendar-alt" style="font-size: 1.1rem; margin-right: 0.5rem;"></i> Apply Leave
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Today's Attendance -->
+        <div class="col-md-6 mb-4">
+            <div class="card h-100 animate__animated animate__fadeInUp" style="animation-delay: 0.2s">
+                <div class="card-header gradient-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">Today's Attendance</h5>
+                        <!-- Only showing the leave status badge if actively on leave, removing redundant badges -->
+                        {% if employee.employment_status == 'ON_LEAVE' %}
+                        <span class="badge bg-primary">On Leave</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if today_attendance %}
+                        <div class="attendance-info">
+                            <div class="attendance-item">
+                                <i class="fas fa-sign-in-alt pulse-icon"></i>
+                                <p><strong>Check In:</strong> {{ today_attendance.check_in|time:"H:i" }}</p>
+                            </div>
+                            {% if today_attendance.check_out %}
+                                <div class="attendance-item">
+                                    <i class="fas fa-sign-out-alt pulse-icon"></i>
+                                    <p><strong>Check Out:</strong> {{ today_attendance.check_out|time:"H:i" }}</p>
+                                </div>
+                            {% else %}
+                                <div class="attendance-item">
+                                    <i class="fas fa-clock pulse-icon-green"></i>
+                                    <p class="text-success">Currently at work</p>
+                                </div>
+                            {% endif %}
+                            <div class="attendance-item">
+                                <i class="fas fa-calendar-check pulse-icon"></i>
+                                <p>
+                                    <strong>Check-ins today:</strong> <span class="badge bg-info">{{ today_check_ins_count|default:"0" }} of 2 used</span>
+                                    {% if today_check_ins_count > 2 %}
+                                    <small class="text-warning ms-2"><i class="fas fa-exclamation-triangle"></i> Maximum limit exceeded</small>
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    {% else %}
+                        <p class="text-muted text-center">No attendance record for today</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Leave Balance -->
+        <div class="col-md-6 mb-4">
+            <div class="card h-100 animate__animated animate__fadeInUp" style="animation-delay: 0.3s; border: 1px solid var(--accent-color); background-color: rgba(8, 9, 12, 0.95);">
+                <div class="card-header gradient-header" style="background: linear-gradient(135deg, #1a2236, #0B0C10); border-bottom: 2px solid var(--accent-color);">
+                    <h5 class="card-title mb-0">Leave Balance</h5>
+                </div>
+                <div class="card-body" style="background-color: rgba(8, 9, 12, 0.7); padding: 0.75rem;">
+                    <div class="table-responsive">
+                        <table class="table table-hover custom-table" style="background-color: transparent; border-radius: 8px; overflow: hidden;">
+                            <thead>
+                                <tr>
+                                    <th class="dark-th">Leave Type</th>
+                                    <th class="dark-th">Total</th>
+                                    <th class="dark-th">Used</th>
+                                    <th class="dark-th">Remaining</th>
+                                </tr>
+                            </thead>
+                            <tbody class="dark-tbody">
+                                {% for balance in leave_balances %}
+                                <tr style="border-bottom: 1px solid rgba(102, 252, 241, 0.1);">
+                                    <td class="leave-type-cell">{{ balance.leave_type.name }}</td>
+                                    <td class="dark-cell">{{ balance.total_days }}</td>
+                                    <td class="dark-cell">{{ balance.used_days }}</td>
+                                    <td class="dark-cell">
+                                        <div class="progress-wrapper">
+                                            <div class="days-text">{{ balance.remaining_days }} days</div>
+                                            <div class="progress custom-progress">
+                                                {% with progress_width=balance.remaining_days|floatformat:0|default:0 total=balance.total_days|floatformat:0|default:1 %}
+                                                {% widthratio progress_width total 100 as percent_width %}
+                                                <div class="progress-bar custom-progress-bar" role="progressbar" 
+                                                    data-width="{{ percent_width }}"
+                                                    data-value="{{ balance.remaining_days }}"
+                                                    data-min="0"
+                                                    data-max="{{ balance.total_days }}"></div>
+                                                {% endwith %}
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center" style="padding: 1.5rem; color: #a0a0a0; font-style: italic; background-color: rgba(8, 9, 12, 0.9);">No leave balance found</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Recent Leave Requests -->
+        <div class="col-md-6 mb-4">
+            <div class="card h-100 animate__animated animate__fadeInUp" style="animation-delay: 0.4s">
+                <div class="card-header gradient-header">
+                    <h5 class="card-title mb-0">Recent Leave Requests</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover custom-table">
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th>Start</th>
+                                    <th>End</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for leave in recent_leaves %}
+                                <tr>
+                                    <td>{{ leave.leave_type.name }}</td>
+                                    <td>{{ leave.start_date|date:"M d, Y" }}</td>
+                                    <td>{{ leave.end_date|date:"M d, Y" }}</td>
+                                    <td>
+                                        <span class="status-badge badge {% if leave.status == 'Approved' %}bg-success{% elif leave.status == 'Rejected' %}bg-danger{% else %}bg-warning{% endif %}">
+                                            {{ leave.status }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center">No leave requests found</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upcoming Holidays -->
+        <div class="col-md-6 mb-4">
+            <div class="card h-100 animate__animated animate__fadeInUp" style="animation-delay: 0.5s">
+                <div class="card-header gradient-header">
+                    <h5 class="card-title mb-0">Upcoming Holidays</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover custom-table">
+                            <thead>
+                                <tr>
+                                    <th>Holiday</th>
+                                    <th>Date</th>
+                                    <th>Day</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for holiday in upcoming_holidays %}
+                                <tr>
+                                    <td>{{ holiday.name }}</td>
+                                    <td>{{ holiday.date|date:"M d, Y" }}</td>
+                                    <td>{{ holiday.date|date:"l" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="3" class="text-center">No upcoming holidays</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+@import url('https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css');
+
+:root {
+    --primary-dark: #0B0C10;
+    --secondary-dark: #1F2833;
+    --accent-color: #66FCF1;
+    --text-primary: #FFFFFF;
+    --text-secondary: #66FCF1;
+    --card-bg: rgba(31, 40, 51, 0.95);
+    --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2), 0 2px 4px -1px rgba(0, 0, 0, 0.1);
+    --hover-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+}
+
+body {
+    background-color: var(--primary-dark);
+    color: var(--text-primary);
+}
+
+.dashboard-container {
+    animation: fadeIn 0.5s ease-out;
+}
+
+.card {
+    border: 1px solid var(--accent-color);
+    box-shadow: var(--card-shadow);
+    transition: all 0.3s ease;
+    background: var(--card-bg);
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: var(--hover-shadow);
+    border-color: var(--accent-color);
+}
+
+.card-header {
+    background: var(--secondary-dark);
+    border-bottom: 1px solid var(--accent-color);
+}
+
+.card-body {
+    padding: 1.25rem;
+    background-color: rgba(11, 12, 16, 0.3);
+}
+
+.gradient-header {
+    background: linear-gradient(135deg, rgba(31, 40, 51, 0.95), rgba(11, 12, 16, 0.95));
+    color: var(--accent-color) !important;
+    border-bottom: 1px solid var(--accent-color);
+    border-radius: 0.5rem 0.5rem 0 0;
+    padding: 1rem;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.gradient-header h5 {
+    color: var(--accent-color) !important;
+    margin: 0;
+    font-weight: 600;
+    text-shadow: 0 0 10px rgba(102, 252, 241, 0.3);
+    letter-spacing: 0.5px;
+}
+
+.profile-picture-wrapper {
+    position: relative;
+    display: inline-block;
+}
+
+.profile-picture {
+    width: 150px;
+    height: 150px;
+    object-fit: cover;
+    border: 4px solid var(--accent-color);
+    box-shadow: 0 0 15px rgba(102, 252, 241, 0.3);
+    transition: transform 0.3s ease;
+}
+
+.profile-picture:hover {
+    transform: scale(1.05);
+}
+
+.profile-status-indicator {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    width: 15px;
+    height: 15px;
+    background-color: var(--accent-color);
+    border: 2px solid var(--secondary-dark);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+    box-shadow: 0 0 10px var(--accent-color);
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.2); opacity: 0.7; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+.quick-action-btn {
+    background: transparent;
+    border: 1px solid var(--accent-color);
+    color: var(--accent-color);
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+    z-index: 1;
+}
+
+.quick-action-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: rgba(255, 255, 255, 0.2);
+    transition: all 0.5s ease;
+    z-index: -1;
+}
+
+.quick-action-btn:hover::before {
+    left: 100%;
+}
+
+.quick-action-btn:hover {
+    background: var(--accent-color);
+    color: var(--primary-dark);
+}
+
+.attendance-info {
+    padding: 1rem;
+}
+
+.attendance-item {
+    display: flex;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    background: rgba(102, 252, 241, 0.1);
+    border: 1px solid var(--accent-color);
+}
+
+.attendance-item i {
+    margin-right: 1rem;
+    font-size: 1.2rem;
+}
+
+.pulse-icon {
+    animation: pulse 2s infinite;
+    color: var(--accent-color);
+}
+
+.pulse-icon-green {
+    animation: pulse 2s infinite;
+    color: var(--accent-color);
+}
+
+.progress-wrapper {
+    position: relative;
+    width: 100%;
+    margin-top: 5px;
+}
+
+.progress {
+    height: 10px;
+    background-color: rgba(31, 40, 51, 0.5);
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid rgba(102, 252, 241, 0.3);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.progress-bar {
+    transition: width 1s ease-in-out;
+    background: linear-gradient(90deg, rgba(102, 252, 241, 0.7), rgba(102, 252, 241, 1));
+    box-shadow: 0 0 8px rgba(102, 252, 241, 0.5);
+}
+
+.days-text {
+    color: var(--accent-color) !important;
+    font-weight: 600 !important;
+    text-shadow: 0 0 5px rgba(102, 252, 241, 0.5) !important;
+}
+
+.table {
+    color: var(--text-primary);
+    margin-bottom: 0;
+}
+
+.table thead th {
+    color: var(--accent-color);
+    border-bottom: 2px solid var(--accent-color);
+    background-color: rgba(11, 12, 16, 0.5);
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+.table tbody td {
+    padding: 0.75rem 1rem;
+    border-color: rgba(102, 252, 241, 0.1);
+    vertical-align: middle;
+}
+
+.table-hover tbody tr:hover {
+    background-color: rgba(102, 252, 241, 0.1);
+}
+
+.custom-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+}
+
+.custom-table thead th:first-child {
+    border-top-left-radius: 8px;
+}
+
+.custom-table thead th:last-child {
+    border-top-right-radius: 8px;
+}
+
+.custom-table tbody tr:last-child td:first-child {
+    border-bottom-left-radius: 8px;
+}
+
+.custom-table tbody tr:last-child td:last-child {
+    border-bottom-right-radius: 8px;
+}
+
+.status-badge {
+    padding: 0.35em 0.65em;
+    font-size: 0.75em;
+    font-weight: 600;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+    background: var(--accent-color);
+    color: var(--primary-dark);
+}
+
+.status-badge:hover {
+    transform: scale(1.1);
+}
+
+.holiday-name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.holiday-icon {
+    color: var(--accent-color);
+    animation: bounce 2s infinite;
+}
+
+.countdown-badge {
+    background: var(--secondary-dark);
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.85rem;
+    color: var(--accent-color);
+    border: 1px solid var(--accent-color);
+}
+
+@keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+}
+
+.ripple-effect {
+    position: relative;
+    overflow: hidden;
+}
+
+.ripple-effect::after {
+    content: '';
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    background-image: radial-gradient(circle, #fff 10%, transparent 10.01%);
+    background-repeat: no-repeat;
+    background-position: 50%;
+    transform: scale(10, 10);
+    opacity: 0;
+    transition: transform .5s, opacity 1s;
+}
+
+.ripple-effect:active::after {
+    transform: scale(0, 0);
+    opacity: .3;
+    transition: 0s;
+}
+
+@media (max-width: 768px) {
+    .card {
+        margin-bottom: 1rem;
+    }
+
+    .profile-picture {
+        width: 120px;
+        height: 120px;
+    }
+
+    .attendance-item {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .attendance-item i {
+        margin-right: 0;
+        margin-bottom: 0.5rem;
+    }
+}
+
+.table tbody tr td.text-center {
+    padding: 1.5rem;
+    color: #a0a0a0;
+    font-style: italic;
+    background-color: rgba(31, 40, 51, 0.3);
+}
+
+/* Leave Balance Table Specific Styling */
+.card-header:has(+ .card-body .table-responsive .table tbody tr td:first-child:contains("Casual")),
+.card-header:has(+ .card-body .table-responsive .table tbody tr td:first-child:contains("Sick")),
+.card-header:has(+ .card-body .table-responsive .table tbody tr td:first-child:contains("Personal")),
+.card-header:has(+ .card-body .table-responsive .table tbody tr td:first-child:contains("Annual")) {
+    background: linear-gradient(135deg, #1a2236, #0B0C10);
+    border-bottom: 2px solid var(--accent-color);
+}
+
+/* Darker table body for leave balance */
+.card:has(.table tbody tr td:first-child:contains("Casual")) .card-body,
+.card:has(.table tbody tr td:first-child:contains("Sick")) .card-body,
+.card:has(.table tbody tr td:first-child:contains("Personal")) .card-body,
+.card:has(.table tbody tr td:first-child:contains("Annual")) .card-body {
+    background-color: rgba(8, 9, 12, 0.6);
+    padding: 0.75rem;
+}
+
+/* Darker rows for leave balance table */
+.card:has(.table tbody tr td:first-child:contains("Casual")) .table tbody tr,
+.card:has(.table tbody tr td:first-child:contains("Sick")) .table tbody tr,
+.card:has(.table tbody tr td:first-child:contains("Personal")) .table tbody tr,
+.card:has(.table tbody tr td:first-child:contains("Annual")) .table tbody tr {
+    background-color: rgba(11, 12, 16, 0.9);
+    border-bottom: 1px solid rgba(102, 252, 241, 0.1);
+}
+
+/* Leave balance table hover effect */
+.card:has(.table tbody tr td:first-child:contains("Casual")) .table-hover tbody tr:hover,
+.card:has(.table tbody tr td:first-child:contains("Sick")) .table-hover tbody tr:hover,
+.card:has(.table tbody tr td:first-child:contains("Personal")) .table-hover tbody tr:hover,
+.card:has(.table tbody tr td:first-child:contains("Annual")) .table-hover tbody tr:hover {
+    background-color: rgba(102, 252, 241, 0.15);
+}
+
+/* Leave type column styling */
+.table tbody tr td:first-child:contains("Casual"),
+.table tbody tr td:first-child:contains("Sick"),
+.table tbody tr td:first-child:contains("Personal"),
+.table tbody tr td:first-child:contains("Annual") {
+    font-weight: 600;
+    color: var(--accent-color);
+    border-left: 3px solid var(--accent-color);
+    padding-left: 1rem;
+}
+
+/* Force dark backgrounds on all tables */
+.table {
+    background-color: transparent !important;
+}
+
+.table tbody tr,
+.table tbody td,
+.table tbody th {
+    background-color: rgba(8, 9, 12, 0.95) !important;
+    color: var(--text-primary) !important;
+    border-color: rgba(102, 252, 241, 0.1) !important;
+}
+
+.table thead th {
+    background-color: rgba(0, 0, 0, 0.5) !important;
+    color: var(--accent-color) !important;
+    border-bottom: 2px solid var(--accent-color) !important;
+}
+
+.progress-wrapper .days-text {
+    color: var(--accent-color) !important;
+}
+
+.progress {
+    background-color: rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Make all card headers darker */
+.card-header {
+    background: linear-gradient(135deg, #1a2236, #0B0C10) !important;
+    border-bottom: 2px solid var(--accent-color) !important;
+}
+
+/* Make all card bodies darker */
+.card-body {
+    background-color: rgba(8, 9, 12, 0.7) !important;
+}
+
+/* Style the progress bars better */
+.progress-bar {
+    background: linear-gradient(90deg, rgba(102, 252, 241, 0.7), rgba(102, 252, 241, 1)) !important;
+    box-shadow: 0 0 8px rgba(102, 252, 241, 0.5) !important;
+}
+
+/* Improved Quick Actions styling */
+.card:nth-of-type(2) .card-header {
+    background: linear-gradient(135deg, #1a2236, #0B0C10) !important;
+    border-bottom: 2px solid var(--accent-color) !important;
+}
+
+.card:nth-of-type(2) .card-header h5 {
+    color: var(--accent-color) !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.5px !important;
+    text-shadow: 0 0 10px rgba(102, 252, 241, 0.5) !important;
+    font-size: 1.2rem !important;
+}
+
+.quick-action-btn {
+    background: rgba(11, 12, 16, 0.8) !important;
+    border: 2px solid var(--accent-color) !important;
+    color: var(--accent-color) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.5px !important;
+    padding: 0.75rem 1rem !important;
+    box-shadow: 0 0 10px rgba(102, 252, 241, 0.3) !important;
+    text-shadow: 0 0 5px rgba(102, 252, 241, 0.5) !important;
+}
+
+.quick-action-btn:hover {
+    background: var(--accent-color) !important;
+    color: var(--primary-dark) !important;
+    transform: translateY(-3px) !important;
+    box-shadow: 0 5px 15px rgba(102, 252, 241, 0.5) !important;
+}
+
+.quick-action-btn i {
+    font-size: 1.1rem !important;
+    margin-right: 0.5rem !important;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize progress bars
+    document.querySelectorAll('.progress-bar').forEach(bar => {
+        const width = bar.dataset.width;
+        bar.style.width = width + '%';
+    });
+});
+
+document.getElementById('profile-picture-input').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+        alert('Please select an image file');
+        return;
+    }
+
+    // Validate file size (5MB max)
+    if (file.size > 5 * 1024 * 1024) {
+        alert('File size must be less than 5MB');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('profile_picture', file);
+    formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+
+    // Show loading state
+    const button = document.querySelector('#profile-picture-form button');
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
+    button.disabled = true;
+
+    fetch('{% url "upload_profile_picture" %}', {
+        method: 'POST',
+        body: formData,
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            // Update profile picture
+            document.querySelector('.profile-picture').src = data.image_url;
+            // Show success message using Toastify
+            Toastify({
+                text: data.message,
+                duration: 3000,
+                close: true,
+                gravity: 'top',
+                position: 'right',
+                backgroundColor: '#28a745',
+                stopOnFocus: true
+            }).showToast();
+        } else {
+            throw new Error(data.message);
+        }
+    })
+    .catch(error => {
+        // Show error message using Toastify
+        Toastify({
+            text: error.message || 'Error uploading profile picture',
+            duration: 3000,
+            close: true,
+            gravity: 'top',
+            position: 'right',
+            backgroundColor: '#dc3545',
+            stopOnFocus: true
+        }).showToast();
+    })
+    .finally(() => {
+        // Reset button state
+        button.innerHTML = originalText;
+        button.disabled = false;
+    });
+});
+
+
+</script>
+{% endblock %}

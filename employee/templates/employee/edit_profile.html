@@ -1,0 +1,252 @@
+{% extends 'employee/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <h2 class="mb-0 text-accent">Edit Profile</h2>
+                <a href="{% url 'profile' %}" class="btn custom-btn-primary">
+                    <i class="fas fa-arrow-left"></i> Back to Profile
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% if messages %}
+    <div class="row mb-4">
+        <div class="col-12">
+            {% for message in messages %}
+            <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}custom-alert{% endif %}">
+                <i class="fas fa-{% if message.tags == 'error' %}exclamation-triangle{% else %}info-circle{% endif %}"></i> {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="feature-card">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <!-- Non-Editable Information -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h5 class="text-accent mb-3">Non-Editable Information</h5>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="employee_id" class="form-label text-primary">Employee ID</label>
+                                    <input type="text" class="form-control custom-input" id="employee_id" value="{{ employee.employee_id|default:'Not Assigned' }}" readonly>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="department" class="form-label text-primary">Department</label>
+                                    <input type="text" class="form-control custom-input" id="department" value="{{ employee.department.name|default:'Not Assigned' }}" readonly>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="job_title" class="form-label text-primary">Job Title</label>
+                                    <input type="text" class="form-control custom-input" id="job_title" value="{{ employee.job_title|default:'Not Assigned' }}" readonly>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Personal Information -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h5 class="text-accent mb-3">Personal Information</h5>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="first_name" class="form-label text-primary">First Name</label>
+                                    <input type="text" class="form-control custom-input" id="first_name" name="first_name" value="{{ employee.first_name }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="last_name" class="form-label text-primary">Last Name</label>
+                                    <input type="text" class="form-control custom-input" id="last_name" name="last_name" value="{{ employee.last_name }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="email" class="form-label text-primary">Email</label>
+                                    <input type="email" class="form-control custom-input" id="email" name="email" value="{{ employee.email }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="phone_number" class="form-label text-primary">Phone Number</label>
+                                    <input type="tel" class="form-control custom-input" id="phone_number" name="phone_number" value="{{ employee.phone_number }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="dob" class="form-label text-primary">Date of Birth</label>
+                                    <input type="date" class="form-control custom-input" id="dob" name="dob" value="{{ employee.dob|date:'Y-m-d' }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="gender" class="form-label text-primary">Gender</label>
+                                    <select class="form-select custom-select" id="gender" name="gender" required>
+                                        <option value="">Select Gender</option>
+                                        <option value="M" {% if employee.gender == 'M' %}selected{% endif %}>Male</option>
+                                        <option value="F" {% if employee.gender == 'F' %}selected{% endif %}>Female</option>
+                                        <option value="O" {% if employee.gender == 'O' %}selected{% endif %}>Other</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Address Information -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h5 class="text-accent mb-3">Address Information</h5>
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label for="address" class="form-label text-primary">Address</label>
+                                    <input type="text" class="form-control custom-input" id="address" name="address" value="{{ employee.address }}" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="city" class="form-label text-primary">City</label>
+                                    <input type="text" class="form-control custom-input" id="city" name="city" value="{{ employee.city }}" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="state" class="form-label text-primary">State</label>
+                                    <input type="text" class="form-control custom-input" id="state" name="state" value="{{ employee.state }}" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="country" class="form-label text-primary">Country</label>
+                                    <input type="text" class="form-control custom-input" id="country" name="country" value="{{ employee.country }}" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="zip_code" class="form-label text-primary">ZIP Code</label>
+                                    <input type="text" class="form-control custom-input" id="zip_code" name="zip_code" value="{{ employee.zip_code }}" required>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Emergency Contact -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h5 class="text-accent mb-3">Emergency Contact</h5>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="emergency_contact_name" class="form-label text-primary">Contact Name</label>
+                                    <input type="text" class="form-control custom-input" id="emergency_contact_name" name="emergency_contact_name" value="{{ employee.emergency_contact_name }}" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="emergency_contact_phone" class="form-label text-primary">Contact Phone</label>
+                                    <input type="tel" class="form-control custom-input" id="emergency_contact_phone" name="emergency_contact_phone" value="{{ employee.emergency_contact_phone }}" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="emergency_contact_relationship" class="form-label text-primary">Relationship</label>
+                                    <input type="text" class="form-control custom-input" id="emergency_contact_relationship" name="emergency_contact_relationship" value="{{ employee.emergency_contact_relationship }}" required>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                <a href="{% url 'profile' %}" class="btn btn-outline-secondary">
+                                    <i class="fas fa-times"></i> Cancel
+                                </a>
+                                <button type="submit" class="btn custom-btn-primary">
+                                    <i class="fas fa-save"></i> Save Changes
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .feature-card {
+        background: var(--card-bg);
+        border: 1px solid var(--accent-color);
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+        margin-bottom: 20px;
+    }
+    
+    .custom-select, .custom-input {
+        background-color: rgba(31, 40, 51, 0.8);
+        border: 1px solid rgba(102, 252, 241, 0.2);
+        color: var(--text-primary);
+    }
+    
+    .custom-select:focus, .custom-input:focus {
+        background-color: rgba(31, 40, 51, 0.9);
+        border-color: var(--accent-color);
+        box-shadow: 0 0 0 0.25rem rgba(102, 252, 241, 0.25);
+        color: var(--text-primary);
+    }
+    
+    .custom-input:read-only {
+        background-color: rgba(11, 12, 16, 0.8);
+        border-color: rgba(102, 252, 241, 0.1);
+        opacity: 0.7;
+        cursor: not-allowed;
+    }
+    
+    .custom-btn-primary {
+        background-color: rgba(102, 252, 241, 0.2);
+        border-color: var(--accent-color);
+        color: var(--accent-color);
+    }
+    
+    .custom-btn-primary:hover {
+        background-color: rgba(102, 252, 241, 0.3);
+        border-color: var(--accent-color);
+        color: var(--accent-color);
+    }
+    
+    .btn-outline-secondary {
+        background-color: transparent;
+        border-color: var(--text-primary);
+        color: var(--text-primary);
+    }
+    
+    .btn-outline-secondary:hover {
+        background-color: rgba(197, 198, 199, 0.1);
+        border-color: var(--text-primary);
+        color: var(--text-primary);
+    }
+    
+    .was-validated .custom-input:invalid, 
+    .custom-input.is-invalid {
+        border-color: #dc3545;
+        box-shadow: 0 0 0 0.25rem rgba(220, 53, 69, 0.25);
+    }
+    
+    .custom-alert {
+        background-color: rgba(102, 252, 241, 0.1);
+        border-color: var(--accent-color);
+        color: var(--text-primary);
+    }
+    
+    .alert-danger {
+        background-color: rgba(220, 53, 69, 0.1);
+        border-color: rgba(220, 53, 69, 0.5);
+        color: var(--text-primary);
+    }
+</style>
+
+<script>
+// Form validation
+(function () {
+    'use strict'
+    var forms = document.querySelectorAll('.needs-validation')
+    Array.prototype.slice.call(forms)
+        .forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (!form.checkValidity()) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                }
+                form.classList.add('was-validated')
+            }, false)
+        })
+})()
+</script>
+{% endblock %}

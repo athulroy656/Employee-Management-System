@@ -1,0 +1,1969 @@
+from django.shortcuts import render, redirect, get_object_or_404
+from .models import CustomUser, Attendance, LeaveRequest
+from django.contrib.auth import login, authenticate, logout, get_user_model
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.core.mail import send_mail, EmailMessage
+from django.utils import timezone
+from django.db.models import Q, Count
+from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.utils.encoding import force_bytes, force_str
+from django.contrib.auth.tokens import default_token_generator
+from django.contrib.sites.shortcuts import get_current_site
+from django.views.decorators.csrf import csrf_protect
+from django.http import JsonResponse, HttpResponseForbidden
+from django.views.decorators.http import require_POST
+from django.template.loader import render_to_string
+from django.conf import settings
+from django.db import IntegrityError
+from django.urls import reverse
+from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
+from datetime import datetime, timedelta
+import random
+import string
+import threading
+import json
+
+from .models import (
+    CustomUser,
+    Department,
+    LeaveRequest,
+    Attendance,
+    LeaveType,
+    EmployeeLeave,
+    Holiday,
+    OTPRecord,
+    LeaveBalance
+)
+
+# Alias CustomUser as User for compatibility
+User = CustomUser
+from .forms import RegistrationForm
+from .tokens import account_activation_token
+
+User = get_user_model()
+
+# ✅ Home View
+def home(request):
+    # Get total number of employees
+    total_employees = CustomUser.objects.filter(is_active=True, is_employee=True).count()
+    
+    # Calculate today's attendance percentage
+    today = timezone.now().date()
+    total_active_employees = CustomUser.objects.filter(is_active=True, is_employee=True).count()
+    today_attendance = Attendance.objects.filter(check_in__date=today).count()
+    attendance_percentage = (today_attendance / total_active_employees * 100) if total_active_employees > 0 else 0
+    
+    # Get number of pending leave requests
+    pending_leaves = LeaveRequest.objects.filter(status='Pending').count()
+    
+    context = {
+        'total_employees': total_employees,
+        'total_attendance': round(attendance_percentage),
+        'pending_leaves': pending_leaves,
+    }
+    
+    return render(request, 'employee/home.html', context)
+
+# ✅ Employee Registration View
+
+def employee_register(request):
+    if request.method == 'POST':
+        try:
+            first_name = request.POST.get('first_name')
+            last_name = request.POST.get('last_name')
+            email = request.POST.get('email')
+            password1 = request.POST.get('password1')
+            password2 = request.POST.get('password2')
+
+            # Validate passwords match
+            if password1 != password2:
+                messages.error(request, '❌ Passwords do not match. Please try again.')
+                return redirect('employee_register')
+
+            # Check if email already exists
+            if User.objects.filter(email=email).exists():
+                messages.error(request, '❌ Email already registered. Please use a different email.')
+                return redirect('employee_register')
+
+            # Create user
+            user = User.objects.create_user(
+                username=email,  # Use email as username
+                email=email,
+                password=password1,
+                first_name=first_name,
+                last_name=last_name,
+                is_employee=True
+            )
+
+            # Get or create default department and role
+            default_department, _ = Department.objects.get_or_create(
+                name='Unassigned',
+                defaults={'description': 'Default department for new employees'}
+            )
+            default_role, _ = Role.objects.get_or_create(
+                name='Unassigned',
+                defaults={'description': 'Default role for new employees'}
+            )
+
+            # Create Employee profile
+            Employee.objects.create(
+                user=user,
+                first_name=first_name,
+                last_name=last_name,
+                email=email,
+                department=default_department,
+                role=default_role,
+                job_title='Not Assigned',
+                dob=timezone.now().date()
+            )
+
+            # Generate verification URL
+            current_site = get_current_site(request)
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            verification_url = f"http://{current_site.domain}/verify-email/{uid}/{token}/"
+
+            # Send welcome email
+            subject = 'Welcome to Employee Management System'
+            message = f"""
+            Hello {first_name},
+
+            Thank you for registering with our Employee Management System. Please click the link below to verify your email address:
+
+            {verification_url}
+
+            If you didn't create an account, you can safely ignore this email.
+
+            Best regards,
+            EMS Team
+            """
+            
+            send_mail(
+                subject=subject,
+                message=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[email],
+                fail_silently=False,
+            )
+
+            messages.success(request, f'✅ Registration successful! Welcome {first_name}! Please check your email to verify your account.')
+            return redirect('employee_login')
+
+        except IntegrityError as e:
+            messages.error(request, '❌ An error occurred during registration. Please try again.')
+            return redirect('employee_register')
+        except Exception as e:
+            messages.error(request, f'❌ An unexpected error occurred: {str(e)}')
+            return redirect('employee_register')
+
+    return render(request, 'employee/employee_register.html')
+
+def verify_email(request, uidb64, token):
+    try:
+        uid = force_str(urlsafe_base64_decode(uidb64))
+        user = User.objects.get(pk=uid)
+    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+        user = None
+
+    if user is not None and account_activation_token.check_token(user, token):
+        user.is_active = True
+        user.email_verified = True
+        user.save()
+        messages.success(request, 'Thank you for confirming your email. You can now login.')
+        return redirect('login')
+    else:
+        messages.error(request, 'The verification link was invalid or has expired.')
+        return redirect('home')
+
+def password_reset_request(request):
+    if request.method == 'POST':
+        email = request.POST.get('email')
+        try:
+            user = User.objects.get(email=email)
+            current_site = get_current_site(request)
+            subject = 'Password Reset Requested'
+            email_template_name = 'employee/password_reset_email.html'
+            context = {
+                'user': user,
+                'domain': current_site.domain,
+                'uid': urlsafe_base64_encode(force_bytes(user.pk)),
+                'token': default_token_generator.make_token(user),
+                'protocol': 'https' if request.is_secure() else 'http',
+            }
+            email_content = render_to_string(email_template_name, context)
+            
+            send_mail(
+                subject=subject,
+                message='',  # Plain text version (empty as we're sending HTML)
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[email],
+                html_message=email_content,  # HTML version
+                fail_silently=False,
+            )
+            messages.success(request, '✅ Password reset instructions have been sent to your email.')
+        except User.DoesNotExist:
+            messages.error(request, '❌ No user found with this email address.')
+        return redirect('employee_login')
+    return render(request, 'employee/password_reset_request.html')
+
+def password_reset_confirm(request, uidb64, token):
+    try:
+        uid = force_str(urlsafe_base64_decode(uidb64))
+        user = User.objects.get(pk=uid)
+    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+        user = None
+
+    if user is not None and default_token_generator.check_token(user, token):
+        if request.method == 'POST':
+            password1 = request.POST.get('password1')
+            password2 = request.POST.get('password2')
+            
+            if password1 != password2:
+                messages.error(request, '❌ Passwords do not match.')
+                return render(request, 'employee/password_reset_confirm.html')
+            
+            user.set_password(password1)
+            user.save()
+            messages.success(request, '✅ Password has been reset successfully. You can now login.')
+            return redirect('employee_login')
+        
+        return render(request, 'employee/password_reset_confirm.html')
+    else:
+        messages.error(request, '❌ Invalid password reset link.')
+        return redirect('employee_login')
+
+# ✅ Employee Login View (Fixed)
+
+@csrf_protect
+def employee_login(request):
+    if request.method == 'POST':
+        email = request.POST.get('email')
+        password = request.POST.get('password')
+        
+        # Try to authenticate directly with email
+        authenticated_user = authenticate(request, username=email, password=password)
+        
+        if authenticated_user is not None:
+            # Check if it's an HR trying to use employee login
+            if authenticated_user.is_hr:
+                messages.error(request, 'Please use HR login portal')
+                return redirect('hr_login')
+            
+            # Allow login even if user is inactive
+            login(request, authenticated_user)
+            messages.success(request, f'Welcome back, {authenticated_user.first_name}!')
+            
+            # If user is inactive, redirect to contact HR page
+            if not authenticated_user.is_active:
+                messages.warning(request, 'Your account is deactivated. Please contact HR.')
+                return redirect('contact_hr')
+            
+            return redirect('employee_dashboard')
+        else:
+            try:
+                user = User.objects.get(email=email)
+                messages.error(request, 'Invalid password')
+            except User.DoesNotExist:
+                messages.error(request, 'No account found with this email.')
+    
+    return render(request, 'employee/employee_login.html')
+
+# ✅ Forgot Password View (Fixed)
+def employee_forgot_password(request):
+    if request.method == "POST":
+        form = PasswordResetForm(request.POST)
+        if form.is_valid():
+            form.save(
+                request=request,
+                from_email="noreply@example.com",
+                email_template_name="registration/password_reset_email.html"
+            )
+            messages.success(request, "Password reset email sent!")
+            return redirect('password_reset_done')
+
+    else:
+        form = PasswordResetForm()
+
+    return render(request, 'registration/password_reset_form.html', {'form': form})
+
+
+# ✅ HR Login View
+def is_hr(user):
+    return hasattr(user, 'hr')
+
+def hr_required(view_func):
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated or not request.user.is_hr:
+            return HttpResponseForbidden("Access Denied. HR Only.")
+        
+        try:
+            return view_func(request, *args, **kwargs)
+        except Exception as e:
+            # Log the error for debugging
+            print(f"Error in {view_func.__name__}: {str(e)}")
+            messages.error(request, "An error occurred. Please contact the administrator.")
+            return redirect('hr_dashboard')
+            
+    return wrapper
+
+@login_required
+@hr_required
+def hr_dashboard(request):
+    total_employees = Employee.objects.count()
+    pending_leaves = LeaveRequest.objects.filter(status='Pending').count()
+    recent_leaves = LeaveRequest.objects.order_by('-start_date')[:5]
+    active_employees = Employee.objects.filter(user__is_active=True).count()
+    inactive_employees = Employee.objects.filter(user__is_active=False).count()
+    
+    # Get employees with restrictions and missed checkouts
+    restricted_employees = Employee.objects.filter(is_restricted=True).order_by('-missed_checkouts')
+    employees_with_missed_checkouts = Employee.objects.filter(
+        is_restricted=False, 
+        missed_checkouts__gt=0
+    ).order_by('-missed_checkouts')
+    
+    # Get HR info for the logged-in user
+    hr_user = get_object_or_404(HR, user=request.user)
+    
+    context = {
+        'total_employees': total_employees,
+        'pending_leaves': pending_leaves,
+        'recent_leaves': recent_leaves,
+        'active_employees': active_employees,
+        'inactive_employees': inactive_employees,
+        'restricted_employees': restricted_employees,
+        'employees_with_missed_checkouts': employees_with_missed_checkouts,
+        'hr_user': hr_user
+    }
+    return render(request, 'employee/hr_dashboard.html', context)
+
+@login_required
+@hr_required
+def view_leave_requests(request):
+    leave_requests = LeaveRequest.objects.all().order_by('-start_date')
+    return render(request, 'employee/view_leave_requests.html', {'leave_requests': leave_requests})
+
+@login_required
+@hr_required
+def manage_leave(request, leave_id, action):
+    leave_request = get_object_or_404(LeaveRequest, id=leave_id)
+    employee = leave_request.employee
+    
+    if action == 'approve':
+        if leave_request.status == 'Pending':
+            year = leave_request.start_date.year
+            balance, created = LeaveBalance.objects.get_or_create(
+                employee=employee,
+                leave_type=leave_request.leave_type,
+                year=year,
+                defaults={'total_days': leave_request.leave_type.default_days}
+            )
+            
+            if balance.remaining_days >= leave_request.days_requested:
+                leave_request.status = 'Approved'
+                balance.used_days += leave_request.days_requested
+                balance.save()
+                leave_request.save()
+                
+                # Check if leave starts today or in the future
+                today = timezone.now().date()
+                if leave_request.start_date <= today <= leave_request.end_date:
+                    # Store previous status if not already on leave
+                    if employee.employment_status != 'ON_LEAVE':
+                        # Store the previous status in a new field or session
+                        if not hasattr(employee, 'previous_status'):
+                            employee.previous_status = employee.employment_status
+                        # Update status to On Leave
+                        employee.employment_status = 'ON_LEAVE'
+                        employee.save()
+                        
+                messages.success(request, f"Leave request for {employee.first_name} has been approved.")
+            else:
+                messages.error(request, f"Insufficient leave balance for {employee.first_name}")
+    
+    elif action == 'reject':
+        if leave_request.status == 'Pending':
+            leave_request.status = 'Rejected'
+            leave_request.save()
+            messages.success(request, f"Leave request for {employee.first_name} has been rejected.")
+    
+    elif action == 'approve_cancellation':
+        if leave_request.status == 'Cancelled_Pending':
+            if leave_request.approve_cancellation(request.user):
+                # If employee was on leave and now they've cancelled it, reset status
+                today = timezone.now().date()
+                if today >= leave_request.start_date and today <= leave_request.end_date:
+                    if employee.employment_status == 'ON_LEAVE':
+                        # Reset to previous status or default to PERMANENT
+                        previous_status = getattr(employee, 'previous_status', 'PERMANENT')
+                        employee.employment_status = previous_status
+                        if hasattr(employee, 'previous_status'):
+                            del employee.previous_status
+                        employee.save()
+                        
+                messages.success(request, f"Leave cancellation for {employee.first_name} has been approved.")
+            else:
+                messages.error(request, f"Could not approve leave cancellation.")
+    
+    elif action == 'approve_early_return':
+        if leave_request.status == 'Early_Return_Pending':
+            if leave_request.approve_early_return(request.user):
+                # If approving early return, check if today is after the actual return date
+                today = timezone.now().date()
+                if today >= leave_request.actual_return_date:
+                    if employee.employment_status == 'ON_LEAVE':
+                        # Reset to previous status or default to PERMANENT
+                        previous_status = getattr(employee, 'previous_status', 'PERMANENT')
+                        employee.employment_status = previous_status
+                        if hasattr(employee, 'previous_status'):
+                            del employee.previous_status
+                        employee.save()
+                        
+                messages.success(request, f"Early return for {employee.first_name} has been approved.")
+            else:
+                messages.error(request, f"Could not approve early return.")
+    
+    # Send email notification
+    subject = 'Leave Request Update'
+    message = f"""Dear {employee.first_name},
+
+Your leave request has been {action}ed.
+
+Details:
+Leave Type: {leave_request.leave_type.name}
+Start Date: {leave_request.start_date.strftime('%B %d, %Y')}
+End Date: {leave_request.end_date.strftime('%B %d, %Y')}
+Status: {leave_request.get_status_display()}
+
+"""
+    if leave_request.status == 'Approved':
+        message += f"""
+Your updated leave balance for {leave_request.leave_type.name} leave is:
+Used: {balance.used_days}
+Remaining: {balance.remaining_days}
+
+Please ensure to:
+1. Hand over any pending work to your colleagues
+2. Set up an out-of-office email response
+3. Update your team calendar
+"""
+    
+    try:
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[employee.email],
+            fail_silently=False,
+        )
+    except Exception as e:
+        messages.warning(request, f"Email notification could not be sent: {str(e)}")
+    
+    return redirect('view_leave_requests')
+
+@login_required
+@hr_required
+def view_employee_list(request):
+    try:
+        # Get search and filter parameters
+        search_query = request.GET.get('search', '')
+        department_filter = request.GET.get('department', '')
+        status_filter = request.GET.get('status', '')
+        employment_status_filter = request.GET.get('employment_status', '')
+        
+        # Base queryset for all employees (excluding HR users)
+        base_queryset = CustomUser.objects.filter(is_employee=True).exclude(
+            is_hr=True  # Exclude HR users
+        )
+        
+        # Get total counts
+        total_count = base_queryset.count()
+        active_count = base_queryset.filter(is_active=True).count()
+        inactive_count = base_queryset.filter(is_active=False).count()
+        
+        # Get counts by employment status
+        probation_count = base_queryset.filter(employment_status='PROBATION').count()
+        permanent_count = base_queryset.filter(employment_status='PERMANENT').count()
+        on_leave_count = base_queryset.filter(employment_status='ON_LEAVE').count()
+        
+        # Start with all employees
+        filtered_employees = base_queryset
+        
+        # Apply filters at database level
+        if status_filter:
+            if status_filter == 'active':
+                filtered_employees = filtered_employees.filter(is_active=True)
+            elif status_filter == 'inactive':
+                filtered_employees = filtered_employees.filter(is_active=False)
+        
+        # Apply employment status filter if provided
+        if employment_status_filter:
+            filtered_employees = filtered_employees.filter(employment_status=employment_status_filter)
+        
+        if search_query:
+            filtered_employees = filtered_employees.filter(
+                Q(first_name__icontains=search_query) |
+                Q(last_name__icontains=search_query) |
+                Q(department__name__icontains=search_query) |
+                Q(email__icontains=search_query)
+            )
+        
+        if department_filter:
+            filtered_employees = filtered_employees.filter(department=department_filter)
+        
+        # Get unique departments for filter dropdown
+        departments = Department.objects.all().values_list('name', flat=True).distinct().order_by('name')
+        
+        context = {
+            'employees': filtered_employees,
+            'departments': departments,
+            'search_query': search_query,
+            'department_filter': department_filter,
+            'status_filter': status_filter,
+            'employment_status_filter': employment_status_filter,
+            'active_count': active_count,
+            'inactive_count': inactive_count,
+            'total_count': total_count,
+            'probation_count': probation_count,
+            'permanent_count': permanent_count,
+            'on_leave_count': on_leave_count
+        }
+        
+        return render(request, 'employee/view_employee_list.html', context)
+        
+    except Exception as e:
+        print(f"Error in view_employee_list: {str(e)}")
+        context = {
+            'employees': [],
+            'departments': [],
+            'search_query': search_query,
+            'department_filter': department_filter,
+            'status_filter': status_filter,
+            'employment_status_filter': employment_status_filter,
+            'active_count': 0,
+            'inactive_count': 0,
+            'total_count': 0,
+            'probation_count': 0,
+            'permanent_count': 0,
+            'on_leave_count': 0,
+            'error_message': f"An error occurred while loading employees: {str(e)}"
+        }
+        return render(request, 'employee/view_employee_list.html', context)
+
+@login_required
+@hr_required
+def view_employee_details(request, employee_id):
+    try:
+        # Convert string ID to integer explicitly to avoid type errors
+        try:
+            employee_id = int(employee_id)
+        except (ValueError, TypeError):
+            messages.error(request, "Invalid employee ID format.")
+            return redirect('view_employee_list')
+        
+        # Look up the employee
+        employee = get_object_or_404(CustomUser, id=employee_id, is_employee=True)
+        leave_requests = LeaveRequest.objects.filter(employee=employee).order_by('-start_date')
+        attendance_records = Attendance.objects.filter(employee=employee).order_by('-check_in')[:10]
+        
+        # Get all departments for the department assignment form
+        departments = Department.objects.all().order_by('name')
+        
+        # Get all roles (job titles) for the job title dropdown
+        roles = Role.objects.all().order_by('name')
+        
+        context = {
+            'employee': employee,
+            'leave_requests': leave_requests,
+            'attendance_records': attendance_records,
+            'departments': departments,
+            'roles': roles
+        }
+        return render(request, 'employee/employee_details.html', context)
+    except Exception as e:
+        # Log the error for debugging
+        print(f"Error in view_employee_details: {str(e)}")
+        messages.error(request, "An error occurred while retrieving employee details.")
+        return redirect('view_employee_list')
+
+@login_required
+@hr_required
+def assign_department(request, employee_id):
+    """Handle assignment of department and role to an employee"""
+    try:
+        # Convert string ID to integer explicitly to avoid type errors
+        try:
+            employee_id = int(employee_id)
+        except (ValueError, TypeError):
+            messages.error(request, "Invalid employee ID format.")
+            return redirect('view_employee_list')
+        
+        # Look up the employee
+        employee = get_object_or_404(CustomUser, id=employee_id, is_employee=True)
+        
+        if request.method == 'POST':
+            department_id = request.POST.get('department')
+            role_id = request.POST.get('role')
+            
+            try:
+                # Verify the department exists
+                department = Department.objects.get(id=department_id)
+                
+                # Verify the role exists
+                role = Role.objects.get(id=role_id)
+                
+                # Update the employee
+                employee.department = department
+                employee.role = role
+                employee.job_title = role.name  # Set job_title to the role name
+                employee.save()
+                
+                messages.success(request, f"Department and job title successfully updated for {employee.get_full_name()}")
+            except Department.DoesNotExist:
+                messages.error(request, "The selected department does not exist.")
+            except Role.DoesNotExist:
+                messages.error(request, "The selected job title does not exist.")
+            except Exception as e:
+                messages.error(request, f"An error occurred: {str(e)}")
+        
+        # Redirect back to employee details
+        return redirect('view_employee_details', employee_id=employee_id)
+    except Exception as e:
+        # Log the error for debugging
+        print(f"Error in assign_department: {str(e)}")
+        messages.error(request, "An error occurred while updating department assignment.")
+        return redirect('view_employee_list')
+
+@login_required
+@hr_required
+def view_attendance_records(request):
+    # Get filter parameters
+    employee_id = request.GET.get('employee_id', '')
+    date_from = request.GET.get('date_from')
+    date_to = request.GET.get('date_to')
+    
+    # Base queryset
+    employees = CustomUser.objects.filter(is_employee=True).order_by('first_name')
+    
+    # Initialize the attendance records dictionary
+    attendance_records = {}
+    
+    # Convert date strings to datetime objects if provided
+    if date_from:
+        try:
+            date_from = datetime.strptime(date_from, '%Y-%m-%d')
+        except ValueError:
+            date_from = timezone.now() - timedelta(days=30)  # Default to last 30 days
+    else:
+        date_from = timezone.now() - timedelta(days=30)  # Default to last 30 days
+        
+    if date_to:
+        try:
+            date_to = datetime.strptime(date_to, '%Y-%m-%d')
+            date_to = date_to.replace(hour=23, minute=59, second=59)
+        except ValueError:
+            date_to = timezone.now()
+    else:
+        date_to = timezone.now()
+    
+    # Filter employees if employee_id is provided and valid
+    if employee_id and employee_id.strip():
+        try:
+            employee_id = int(employee_id)
+            employees = employees.filter(id=employee_id)
+        except (ValueError, TypeError):
+            # If employee_id is not a valid integer, don't filter
+            pass
+    
+    # Get attendance records for each employee
+    for employee in employees:
+        attendance_records[employee] = Attendance.objects.filter(
+            employee=employee,
+            check_in__range=(date_from, date_to)
+        ).order_by('-check_in')
+    
+    context = {
+        'attendance_records': attendance_records,
+        'employees': CustomUser.objects.filter(is_employee=True).order_by('first_name'),  # All employees for dropdown
+        'selected_employee_id': employee_id if isinstance(employee_id, int) else '',
+        'date_from': date_from.strftime('%Y-%m-%d'),
+        'date_to': date_to.strftime('%Y-%m-%d'),
+    }
+    
+    return render(request, 'employee/attendance_records.html', context)
+
+# ✅ Add Employee
+@login_required
+def add_employee(request):
+    if not request.user.is_hr:
+        return HttpResponseForbidden("Access Denied")
+        
+    if request.method == 'POST':
+        # Get form data
+        username = request.POST.get('username')
+        email = request.POST.get('email')
+        first_name = request.POST.get('first_name')
+        last_name = request.POST.get('last_name')
+        password = request.POST.get('password')
+        department_id = request.POST.get('department')
+        role_id = request.POST.get('role')
+        
+        try:
+            # Get Department and Role instances
+            department = Department.objects.get(id=department_id)
+            role = Role.objects.get(id=role_id)
+            
+            # Create CustomUser instance
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=password,
+                first_name=first_name,
+                last_name=last_name,
+                is_employee=True,
+                department=department,
+                role=role,
+                job_title=role.name
+            )
+            
+            messages.success(request, f'Employee {username} has been added successfully!')
+            return redirect('employee_list')
+            
+        except Exception as e:
+            messages.error(request, f'Error adding employee: {str(e)}')
+            return redirect('add_employee')
+    
+    # GET request - show form
+    departments = Department.objects.all()
+    roles = Role.objects.all()
+    return render(request, 'employee/add_employee.html', {
+        'departments': departments,
+        'roles': roles
+    })
+
+# ✅ Remove Employee
+
+(is_hr)
+def remove_employee(request, employee_id):
+    employee = get_object_or_404(User, id=employee_id)
+    employee.delete()
+    return redirect('view_employee_list')
+
+# ✅ Logout HR
+def hr_logout(request):
+    logout(request)
+    return redirect('hr_login')
+
+# ✅ Logout View
+def logout_view(request):
+    logout(request)
+    messages.success(request, "Logged out successfully.")
+    return redirect('home')
+
+# ✅ About Page View
+def about(request):
+    return render(request, 'employee/about.html')
+
+@login_required
+def employee_dashboard(request):
+    try:
+        # Get the employee (CustomUser)
+        employee = request.user
+        
+        # If user is inactive or not an employee, only show contact HR page
+        if not employee.is_active or not employee.is_employee:
+            messages.warning(request, 'Your account is currently deactivated. Please contact HR.')
+            return redirect('contact_hr')
+        
+        # Get today's date
+        today = timezone.now().date()
+        
+        # Check if employee should be on leave today based on approved leave requests
+        active_leave = LeaveRequest.objects.filter(
+            employee=employee,
+            status='Approved',
+            start_date__lte=today,
+            end_date__gte=today
+        ).first()
+        
+        # Update employment status if needed
+        if active_leave and employee.employment_status != 'ON_LEAVE':
+            # Save previous status if not already on leave
+            if not hasattr(employee, 'previous_status'):
+                employee.previous_status = employee.employment_status
+            employee.employment_status = 'ON_LEAVE'
+            employee.save()
+        elif not active_leave and employee.employment_status == 'ON_LEAVE':
+            # Return from leave
+            previous_status = getattr(employee, 'previous_status', 'PERMANENT')
+            employee.employment_status = previous_status
+            employee.save()
+        
+        # Get previous status for template context (if it exists)
+        previous_status = getattr(employee, 'previous_status', None)
+        
+        # Get today's attendance records
+        today_records = Attendance.objects.filter(
+            employee=employee,
+            check_in__date=today
+        ).order_by('-check_in')
+        
+        # Get today's attendance
+        today_attendance = today_records.first()
+        
+        # Count today's check-ins
+        today_check_ins_count = today_records.count()
+        
+        # Get leave requests
+        leave_requests = LeaveRequest.objects.filter(employee=employee).order_by('-created_at')[:5]
+        
+        # Get attendance history
+        attendance_history = Attendance.objects.filter(employee=employee).order_by('-check_in')[:5]
+        
+        # Get leave balances
+        leave_balances = EmployeeLeave.objects.filter(employee=employee)
+        
+        # Get upcoming holidays
+        upcoming_holidays = Holiday.objects.filter(date__gte=today).order_by('date')[:5]
+        
+        context = {
+            'employee': employee,
+            'today_attendance': today_attendance,
+            'today_check_ins_count': today_check_ins_count,
+            'check_ins_remaining': max(0, 2 - today_check_ins_count),
+            'leave_requests': leave_requests,
+            'attendance_history': attendance_history,
+            'leave_balances': leave_balances,
+            'upcoming_holidays': upcoming_holidays,
+            'is_deactivated': not employee.is_active,
+            'active_leave': active_leave,
+            'previous_status': previous_status
+        }
+        
+        return render(request, 'employee/employee_dashboard.html', context)
+        
+    except Exception as e:
+        messages.error(request, "Error accessing employee dashboard. Please contact HR.")
+        return redirect('home')
+
+@login_required
+def contact_hr(request):
+    if request.user.is_hr:
+        messages.error(request, "HR users cannot contact HR.")
+        return redirect('hr_dashboard')
+        
+    if request.method == 'POST':
+        subject = request.POST.get('subject')
+        message = request.POST.get('message')
+        employee = get_object_or_404(Employee, user=request.user)
+        
+        # Get HR email
+        hr_user = User.objects.filter(is_hr=True).first()
+        if not hr_user:
+            messages.error(request, "No HR contact available at the moment.")
+            return redirect('employee_dashboard')
+            
+        # Send email to HR
+        try:
+            send_mail(
+                subject=f"Employee Contact: {subject}",
+                message=f"From: {employee.first_name} {employee.last_name} ({employee.email})\n\nMessage:\n{message}",
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[hr_user.email],
+                fail_silently=False,
+            )
+            messages.success(request, "Your message has been sent to HR. They will contact you soon.")
+        except Exception as e:
+            messages.error(request, f"Failed to send message: {str(e)}")
+            
+        return redirect('employee_dashboard')
+        
+    return render(request, 'employee/contact_hr.html')
+
+# ✅ View & Edit Profile
+
+def profile(request):
+    employee = get_object_or_404(Employee, user=request.user)
+
+    
+
+    return render(request, 'employee/profile.html', {'employee': employee})
+
+
+@login_required
+@csrf_protect
+def edit_profile(request):
+    employee = get_object_or_404(Employee, user=request.user)
+
+    if request.method == 'POST':
+        # Only allow editing of non-restricted fields
+        # Do not update department, employee_id, job_title
+        employee.first_name = request.POST.get('first_name')
+        employee.last_name = request.POST.get('last_name')
+        employee.phone_number = request.POST.get('phone_number')
+        employee.email = request.POST.get('email')
+        employee.address = request.POST.get('address')
+        employee.city = request.POST.get('city')
+        employee.state = request.POST.get('state')
+        employee.country = request.POST.get('country')
+        employee.zip_code = request.POST.get('zip_code')
+        employee.dob = request.POST.get('dob')
+        employee.gender = request.POST.get('gender')
+        employee.emergency_contact_name = request.POST.get('emergency_contact_name')
+        employee.emergency_contact_phone = request.POST.get('emergency_contact_phone')
+        employee.emergency_contact_relationship = request.POST.get('emergency_contact_relationship')
+
+        try:
+            # Update the CustomUser model first
+            custom_user = employee.user
+            custom_user.first_name = employee.first_name
+            custom_user.last_name = employee.last_name
+            custom_user.email = employee.email
+            custom_user.save()
+
+            # Then update the Employee model
+            employee.save()
+            messages.success(request, "Profile updated successfully!")
+        except Exception as e:
+            messages.error(request, f"Error updating profile: {str(e)}")
+        
+        return redirect('employee_dashboard')
+
+    return render(request, 'employee/edit_profile.html', {'employee': employee})
+
+# ✅ Apply & View Leave Status (Same Page)
+
+
+@login_required
+@csrf_protect
+def leave_management(request):
+    if request.user.is_hr:
+        return redirect('view_leave_requests')
+        
+    if not request.user.is_employee:
+        messages.error(request, "Only employees can access leave management.")
+        return redirect('home')
+        
+    current_year = timezone.now().year
+    employee = request.user
+    
+    leave_balances = LeaveBalance.objects.filter(
+        employee=employee,
+        year=current_year
+    ).select_related('leave_type')
+    
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        
+        if action == 'apply':
+            leave_type_id = request.POST.get('leave_type')
+            start_date = request.POST.get('start_date')
+            end_date = request.POST.get('end_date')
+            reason = request.POST.get('reason')
+            
+            try:
+                leave_type = LeaveType.objects.get(id=leave_type_id)
+                start_date = datetime.strptime(start_date, '%Y-%m-%d').date()
+                end_date = datetime.strptime(end_date, '%Y-%m-%d').date()
+                
+                # Check for overlapping leaves
+                overlapping_leaves = LeaveRequest.objects.filter(
+                    employee=employee,
+                    status__in=['Approved', 'Early_Return_Pending'],
+                    start_date__lte=end_date,
+                    end_date__gte=start_date
+                ).exists()
+                
+                if overlapping_leaves:
+                    messages.error(request, '❌ You already have an approved leave during this period.')
+                    return redirect('leave_management')
+                
+                # Calculate number of days
+                days_requested = (end_date - start_date).days + 1
+                
+                # Check if enough leave balance is available
+                try:
+                    balance = LeaveBalance.objects.get(
+                        employee=employee,
+                        leave_type=leave_type,
+                        year=current_year
+                    )
+                    
+                    if balance.remaining_days >= days_requested:
+                        leave_request = LeaveRequest.objects.create(
+                            employee=employee,
+                            leave_type=leave_type,
+                            start_date=start_date,
+                            end_date=end_date,
+                            reason=reason,
+                            days_requested=days_requested
+                        )
+                        messages.success(request, '✅ Leave request submitted successfully!')
+                    else:
+                        messages.error(request, f'❌ Insufficient leave balance for {leave_type.name} leave.')
+                except LeaveBalance.DoesNotExist:
+                    messages.error(request, f'❌ No leave balance found for {leave_type.name} leave.')
+            except (ValueError, LeaveType.DoesNotExist):
+                messages.error(request, '❌ Invalid leave request data.')
+        
+        elif action == 'cancel':
+            leave_id = request.POST.get('leave_id')
+            reason = request.POST.get('cancellation_reason')
+            try:
+                leave_request = LeaveRequest.objects.get(id=leave_id, employee=employee)
+                if leave_request.cancel_leave(reason):
+                    messages.success(request, '✅ Leave cancellation request submitted successfully! Awaiting HR approval.')
+                else:
+                    messages.error(request, '❌ Cannot cancel this leave request.')
+            except LeaveRequest.DoesNotExist:
+                messages.error(request, '❌ Leave request not found.')
+        
+        elif action == 'early_return':
+            leave_id = request.POST.get('leave_id')
+            return_date = request.POST.get('return_date')
+            try:
+                return_date = datetime.strptime(return_date, '%Y-%m-%d').date()
+                leave_request = LeaveRequest.objects.get(id=leave_id, employee=employee)
+                if leave_request.request_early_return(return_date):
+                    messages.success(request, '✅ Early return request submitted successfully! Awaiting HR approval.')
+                else:
+                    messages.error(request, '❌ Cannot process early return for this leave.')
+            except (ValueError, LeaveRequest.DoesNotExist):
+                messages.error(request, '❌ Invalid early return request.')
+        
+        return redirect('leave_management')
+    
+    # Get all leave requests for the current user
+    leave_requests = LeaveRequest.objects.filter(
+        employee=employee
+    ).order_by('-start_date')
+    
+    context = {
+        'leave_types': LeaveType.objects.all(),
+        'leave_balances': leave_balances,
+        'leave_requests': leave_requests,
+        'today': timezone.now().date(),
+    }
+    return render(request, 'employee/leave_management.html', context)
+
+
+# ✅ Check-In / Check-Out
+
+@login_required
+@csrf_protect
+def check_in_out(request):
+    if request.user.is_hr:
+        messages.error(request, "HR users cannot perform check-in/out operations.")
+        return redirect('hr_dashboard')
+        
+    employee = request.user
+    
+    if not employee.is_employee:
+        messages.error(request, "Only employees can perform check-in/out operations.")
+        return redirect('home')
+
+    # Check if employee is restricted due to missed checkouts
+    if employee.is_restricted:
+        messages.error(request, "❌ Your account is restricted due to multiple missed check-outs. Please contact HR.")
+        return redirect('employee_dashboard')
+
+    # Check if employee is on approved leave
+    today = timezone.now().date()
+    active_leave = LeaveRequest.objects.filter(
+        employee=employee,
+        status__in=['Approved', 'Early_Return_Pending'],
+        start_date__lte=today,
+        end_date__gte=today
+    ).exclude(status__in=['Cancelled', 'Cancelled_Pending']).first()
+
+    if active_leave:
+        if active_leave.status == 'Approved':
+            messages.warning(request, "⚠️ You cannot check in/out while on approved leave.")
+            return redirect('employee_dashboard')
+        elif active_leave.status == 'Early_Return_Pending':
+            messages.warning(request, "⚠️ Your early return request is pending approval. Please wait for HR approval before checking in.")
+            return redirect('employee_dashboard')
+
+    # Get all attendance records for today
+    today_records = Attendance.objects.filter(
+        employee=employee,
+        check_in__date=today
+    ).order_by('-check_in')
+    
+    # Count today's check-ins
+    today_check_ins_count = today_records.count()
+    
+    # Get the last attendance record for today
+    last_attendance = today_records.first()
+
+    # Check if current record needs auto-checkout (only for today's record)
+    if last_attendance and not last_attendance.check_out:
+        if last_attendance.should_auto_checkout():
+            last_attendance.perform_auto_checkout()
+            messages.warning(request, "⚠️ Your previous session exceeded 8 hours and was automatically checked out.")
+
+    if request.method == "POST":
+        try:
+            if today_check_ins_count >= 2 and (not last_attendance or last_attendance.check_out):
+                # User is trying to create a new check-in (3rd or more)
+                messages.error(request, "❌ You have reached the maximum limit of 2 check-ins per day.")
+                return redirect('employee_dashboard')
+            
+            if not last_attendance or last_attendance.check_out:
+                # Create new attendance record for check-in
+                Attendance.objects.create(
+                    employee=employee,
+                    check_in=timezone.now()
+                )
+                messages.success(request, "✅ Checked in successfully!")
+            else:
+                # Update existing record for check-out
+                last_attendance.check_out = timezone.now()
+                last_attendance.save()
+                messages.success(request, "✅ Checked out successfully!")
+        except ValueError as e:
+            messages.error(request, f"❌ {str(e)}")
+
+        return redirect('employee_dashboard')
+
+    # Get recent attendance records
+    attendance_records = Attendance.objects.filter(
+        employee=employee
+    ).order_by('-check_in')[:5]
+
+    context = {
+        'attendance_records': attendance_records,
+        'today_attendance': last_attendance,
+        'is_on_leave': active_leave is not None,
+        'leave_status': active_leave.status if active_leave else None,
+        'missed_checkouts': employee.missed_checkouts,
+        'is_restricted': employee.is_restricted,
+        'today_check_ins_count': today_check_ins_count,
+        'check_ins_remaining': max(0, 2 - today_check_ins_count)
+    }
+    return render(request, 'employee/check_in_out.html', context)
+
+def attendance_history(request):
+    if not request.user.is_employee:
+        messages.error(request, "Only employees can view attendance history.")
+        return redirect('home')
+        
+    attendance_records = Attendance.objects.filter(employee=request.user).order_by('-check_in')[:5]  # Show last 5 records
+    return render(request, 'employee/attendance.html', {'attendance_records': attendance_records})
+
+# ✅ Logout View
+def logout_view(request):
+    logout(request)
+    messages.success(request, "Logged out successfully.")
+    return redirect('home')
+
+def hr_login(request):
+    if request.method == 'POST':
+        email = request.POST.get('email')
+        password = request.POST.get('password')
+
+        try:
+            # Check if user exists
+            user = User.objects.get(email=email)
+            
+            # Check if user is HR
+            if not user.is_hr:
+                messages.error(request, "This account is not authorized as HR. Please use the employee login page.")
+                return redirect('hr_login')
+                
+            # Ensure user is active
+            if not user.is_active:
+                messages.error(request, "This account is not active. Please contact the administrator.")
+                return redirect('hr_login')
+                
+            # Try authenticating directly with email
+            authenticated_user = authenticate(request, username=email, password=password)
+            
+            if authenticated_user:
+                login(request, authenticated_user)
+                messages.success(request, f"Welcome back, {user.first_name}!")
+                return redirect('hr_dashboard')
+            else:
+                # If authentication fails, check the password manually
+                from django.contrib.auth.hashers import check_password
+                if check_password(password, user.password):
+                    # Password is correct but authenticate failed - try to login directly
+                    login(request, user)
+                    messages.success(request, f"Welcome back, {user.first_name}!")
+                    return redirect('hr_dashboard')
+                else:
+                    # Password is incorrect
+                    messages.error(request, "Invalid password. Please try again.")
+        except User.DoesNotExist:
+            messages.error(request, "No HR account found with this email.")
+
+    return render(request, 'employee/hr_login.html')
+
+def login_view(request):
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        
+        try:
+            # First check if the user exists with this username
+            user = User.objects.get(username=username)
+            
+            # Try authenticating
+            authenticated_user = authenticate(request, username=username, password=password)
+            
+            if authenticated_user is not None:
+                login(request, authenticated_user)
+                messages.success(request, f"Welcome back, {user.first_name}!")
+                
+            if user.is_hr:
+                return redirect('hr_dashboard')  # Redirect HR to HR Dashboard
+            elif user.is_employee:
+                return redirect('employee_dashboard')  # Redirect Employees to Employee Dashboard
+            else:
+                return redirect('home')  # Redirect other users to home
+        except User.DoesNotExist:
+            # User doesn't exist
+            messages.error(request, "No account found with this username.")
+            print(f"DEBUG: No user found with username {username}")
+    
+    return render(request, 'employee/login.html') 
+
+
+def create_hr(request):
+    if request.method == "POST":
+        first_name = request.POST.get("first_name")
+        email = request.POST.get("email")
+
+        # ✅ Generate Unique Username
+        username = email.split("@")[0]
+        if User.objects.filter(username=username).exists():
+            username += str(random.randint(1000, 9999))  # Append a random number
+
+        # ✅ Generate Random Password
+        temp_password = "".join(random.choices(string.ascii_letters + string.digits, k=10))
+
+        try:
+            # ✅ Create HR User
+            user = User.objects.create_user(username=username, email=email, password=temp_password)
+            user.first_name = first_name
+            user.is_hr = True
+            user.is_staff = True
+            user.save()
+
+            # ✅ Send Email with Credentials
+            send_mail(
+                "Your HR Account Details",
+                f"Hello {first_name},\n\nYour HR account has been created.\nUsername: {username}\nPassword: {temp_password}\n\nPlease log in and change your password.\n\nBest,\nEMS Team",
+                "noreply@ems.com",
+                [email],
+                fail_silently=False,
+            )
+
+            messages.success(request, "HR account created! Credentials sent via email.")
+            return redirect("view_employee_list")
+
+        except IntegrityError:
+            messages.error(request, "HR account could not be created! This email or username already exists.")
+            return redirect("create_hr")
+
+    return render(request, "employee/create_hr.html")
+
+def register(request):
+    if request.method == 'POST':
+        form = RegistrationForm(request.POST)
+        if form.is_valid():
+            user = form.save(commit=False)
+            user.is_active = False  # Deactivate account till it is verified
+            user.save()
+
+            # Generate verification token
+            current_site = get_current_site(request)
+            mail_subject = 'Activate your EMS account'
+            message = render_to_string('employee/email/account_activation_email.html', {
+                'user': user,
+                'domain': current_site.domain,
+                'uid': urlsafe_base64_encode(force_bytes(user.pk)),
+                'token': account_activation_token.make_token(user),
+                'protocol': 'https' if request.is_secure() else 'http'
+            })
+            
+            # Send verification email
+            email = EmailMessage(
+                subject=mail_subject,
+                body=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[user.email]
+            )
+            email.send()
+
+            messages.success(request, 'Please check your email to complete the registration.')
+            return redirect('login')
+    else:
+        form = RegistrationForm()
+    return render(request, 'employee/register.html', {'form': form})
+
+def generate_otp():
+    """Generate a 6-digit OTP"""
+    return ''.join(random.choices(string.digits, k=6))
+
+def hr_password_reset(request):
+    if request.method == 'POST':
+        email = request.POST.get('email')
+        try:
+            user = User.objects.get(email=email, is_hr=True)
+            
+            # Generate and save OTP
+            otp = generate_otp()
+            expires_at = timezone.now() + timedelta(minutes=10)
+            
+            # Delete any existing unused OTP records for this email
+            OTPRecord.objects.filter(email=email, is_used=False).delete()
+            
+            # Create new OTP record
+            OTPRecord.objects.create(
+                email=email,
+                otp=otp,
+                expires_at=expires_at
+            )
+            
+            # Send OTP via email
+            subject = 'HR Password Reset OTP'
+            message = f'''Hello {user.first_name},
+
+Your OTP for HR password reset is: {otp}
+
+This OTP will expire in 10 minutes.
+
+If you did not request this password reset, please ignore this email.
+
+Best regards,
+EMS Team'''
+            
+            try:
+                send_mail(
+                    subject=subject,
+                    message=message,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[email],
+                    fail_silently=False,
+                )
+                
+                # Store email in session for OTP verification
+                request.session['reset_email'] = email
+                
+                messages.success(request, 'OTP has been sent to your email. Please check your inbox.')
+                return redirect('hr_password_reset_verify')
+            except Exception as e:
+                messages.error(request, f'Failed to send email: {str(e)}')
+                return redirect('hr_password_reset')
+            
+        except User.DoesNotExist:
+            messages.error(request, 'No HR account found with this email address.')
+            return redirect('hr_password_reset')
+        except Exception as e:
+            messages.error(request, f'An error occurred: {str(e)}')
+            return redirect('hr_password_reset')
+    
+    return render(request, 'registration/hr_password_reset.html')
+
+def hr_password_reset_verify(request):
+    # Get email from session
+    email = request.session.get('reset_email')
+    if not email:
+        messages.error(request, 'Please request OTP first.')
+        return redirect('hr_password_reset')
+    
+    if request.method == 'POST':
+        otp = request.POST.get('otp')
+        new_password = request.POST.get('new_password')
+        confirm_password = request.POST.get('confirm_password')
+        
+        if new_password != confirm_password:
+            messages.error(request, 'Passwords do not match.')
+            return render(request, 'registration/hr_password_reset_otp.html', {'email': email})
+        
+        try:
+            # Get the latest valid OTP record
+            otp_record = OTPRecord.objects.filter(
+                email=email,
+                otp=otp,
+                is_used=False
+            ).latest('created_at')
+            
+            # Check if OTP is expired
+            if timezone.now() > otp_record.expires_at:
+                messages.error(request, 'OTP has expired. Please request a new one.')
+                return redirect('hr_password_reset')
+            
+            # Mark OTP as used
+            otp_record.is_used = True
+            otp_record.save()
+            
+            # Update password
+            try:
+                user = User.objects.get(email=email, is_hr=True)
+                user.set_password(new_password)
+                user.save()
+                
+                # Clear session
+                del request.session['reset_email']
+                
+                messages.success(request, 'Password has been reset successfully. You can now login with your new password.')
+                return redirect('hr_login')
+            except User.DoesNotExist:
+                messages.error(request, 'No HR account found with this email address.')
+            except Exception as e:
+                messages.error(request, f'Failed to update password: {str(e)}')
+            
+        except OTPRecord.DoesNotExist:
+            messages.error(request, 'Invalid OTP. Please try again.')
+        except Exception as e:
+            messages.error(request, f'An error occurred: {str(e)}')
+    
+    return render(request, 'registration/hr_password_reset_otp.html', {'email': email})
+
+def hr_password_reset_done(request):
+    return render(request, 'registration/hr_password_reset_done.html')
+
+def hr_password_reset_complete(request):
+    return render(request, 'registration/hr_password_reset_complete.html')
+
+@login_required
+def payslip(request):
+    employee = get_object_or_404(Employee, user=request.user)
+    
+    # Get current month's data
+    today = timezone.now()
+    current_month = today.month
+    current_year = today.year
+    
+    # Calculate basic salary (you can modify this based on your requirements)
+    basic_salary = 50000  # Example fixed salary
+    
+    # Calculate deductions
+    tax = basic_salary * 0.1  # 10% tax
+    insurance = 2000  # Example insurance premium
+    total_deductions = tax + insurance
+    
+    # Calculate net salary
+    net_salary = basic_salary - total_deductions
+    
+    context = {
+        'employee': employee,
+        'current_month': current_month,
+        'current_year': current_year,
+        'basic_salary': basic_salary,
+        'tax': tax,
+        'insurance': insurance,
+        'total_deductions': total_deductions,
+        'net_salary': net_salary,
+    }
+    
+    return render(request, 'employee/payslip.html', context)
+
+@login_required
+@require_POST
+def update_profile_picture(request):
+    try:
+        employee = get_object_or_404(Employee, user=request.user)
+        if 'profile_picture' in request.FILES:
+            employee.profile_picture = request.FILES['profile_picture']
+            employee.save()
+            return JsonResponse({
+                'success': True,
+                'profile_picture_url': employee.profile_picture.url
+            })
+        return JsonResponse({'success': False, 'error': 'No profile picture provided'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)})
+
+@login_required
+@hr_required
+def toggle_employee_status(request, employee_id):
+    try:
+        # Convert string ID to integer explicitly
+        try:
+            employee_id = int(employee_id)
+        except (ValueError, TypeError):
+            messages.error(request, "Invalid employee ID format.")
+            return redirect('view_employee_list')
+        
+        employee = get_object_or_404(Employee, id=employee_id)
+        user = employee.user
+        
+        if user.is_active:
+            user.is_active = False
+            messages.success(request, f"{employee.first_name} has been deactivated.")
+        else:
+            user.is_active = True
+            messages.success(request, f"{employee.first_name} has been reactivated.")
+        
+        user.save()
+        return redirect('view_employee_list')
+    except Exception as e:
+        # Log the error
+        print(f"Error in toggle_employee_status: {str(e)}")
+        messages.error(request, "An error occurred while updating employee status.")
+        return redirect('view_employee_list')
+
+@login_required
+def view_attendance(request):
+    if request.user.is_hr:
+        return redirect('view_attendance_records')
+        
+    employee = request.user  # Since CustomUser is our user model
+    
+    # Get attendance records for the current month
+    today = timezone.now()
+    start_of_month = today.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    
+    attendance_records = Attendance.objects.filter(
+        employee=employee,
+        check_in__gte=start_of_month
+    ).order_by('-check_in')
+    
+    context = {
+        'employee': employee,
+        'attendance_records': attendance_records,
+        'current_month': today.strftime('%B %Y')
+    }
+    
+    return render(request, 'employee/view_attendance.html', context)
+
+@login_required
+def upload_profile_picture(request):
+    if request.method == 'POST' and request.FILES.get('profile_picture'):
+        employee = request.user.employee
+        employee.profile_picture = request.FILES['profile_picture']
+        employee.save()
+        return JsonResponse({'success': True, 'message': 'Profile picture updated successfully', 'url': employee.profile_picture.url})
+    return JsonResponse({'success': False, 'message': 'No image file provided'})
+
+def send_otp_email(email, otp):
+    subject = 'Password Reset OTP'
+    message = f'''Hello,
+
+Your OTP for password reset is: {otp}
+
+This OTP will expire in 10 minutes.
+
+If you did not request this password reset, please ignore this email.
+
+Best regards,
+EMS Team'''
+    
+    send_mail(
+        subject,
+        message,
+        settings.DEFAULT_FROM_EMAIL,
+        [email],
+        fail_silently=False,
+    )
+
+def employee_password_reset(request):
+    if request.method == 'POST':
+        email = request.POST.get('email')
+        try:
+            employee = Employee.objects.get(email=email)
+            
+            # Generate and save OTP
+            otp = generate_otp()
+            expires_at = timezone.now() + timedelta(minutes=10)
+            
+            OTPRecord.objects.create(
+                email=email,
+                otp=otp,
+                expires_at=expires_at
+            )
+            
+            # Send OTP via email
+            send_otp_email(email, otp)
+            
+            # Store email in session for OTP verification
+            request.session['reset_email'] = email
+            
+            messages.success(request, 'OTP has been sent to your email. Please check your inbox.')
+            return redirect('employee_password_reset_verify')
+            
+        except Employee.DoesNotExist:
+            messages.error(request, 'No employee found with this email address.')
+    
+    return render(request, 'registration/employee_password_reset.html')
+
+def employee_password_reset_verify(request):
+    # Get email from session
+    email = request.session.get('reset_email')
+    if not email:
+        messages.error(request, 'Please request OTP first.')
+        return redirect('employee_password_reset')
+    
+    if request.method == 'POST':
+        otp = request.POST.get('otp')
+        new_password = request.POST.get('new_password')
+        confirm_password = request.POST.get('confirm_password')
+        
+        if new_password != confirm_password:
+            messages.error(request, 'Passwords do not match.')
+            return render(request, 'registration/employee_password_reset_otp.html', {'email': email})
+        
+        try:
+            # Get the latest valid OTP record
+            otp_record = OTPRecord.objects.filter(
+                email=email,
+                otp=otp,
+                is_used=False
+            ).latest('created_at')
+            
+            if not otp_record.is_valid():
+                messages.error(request, 'OTP has expired. Please request a new one.')
+                return redirect('employee_password_reset')
+            
+            # Mark OTP as used
+            otp_record.is_used = True
+            otp_record.save()
+            
+            # Update password
+            employee = Employee.objects.get(email=email)
+            user = employee.user
+            user.set_password(new_password)
+            user.save()
+            
+            # Clear session
+            del request.session['reset_email']
+            
+            messages.success(request, 'Password has been reset successfully. You can now login with your new password.')
+            return redirect('employee_login')
+            
+        except OTPRecord.DoesNotExist:
+            messages.error(request, 'Invalid OTP. Please try again.')
+        except Employee.DoesNotExist:
+            messages.error(request, 'No employee found with this email address.')
+    
+    return render(request, 'registration/employee_password_reset_otp.html', {'email': email})
+
+@login_required
+@hr_required
+def reset_employee_restriction(request, employee_id):
+    """Reset an employee's restriction and missed checkouts counter"""
+    try:
+        employee = Employee.objects.get(id=employee_id)
+        employee.missed_checkouts = 0
+        employee.is_restricted = False
+        employee.save()
+        
+        messages.success(request, f"✅ {employee.first_name} {employee.last_name}'s restriction has been reset successfully.")
+    except Employee.DoesNotExist:
+        messages.error(request, "❌ Employee not found.")
+    
+    # Redirect to appropriate page based on where the request came from
+    referer = request.META.get('HTTP_REFERER', '')
+    if 'admin' in referer:
+        return redirect('admin:employee_employee_changelist')
+    return redirect('hr_dashboard')
+
+# Function to check for employees who need auto-checkout
+def check_for_auto_checkouts():
+    """Checks all unclosed attendance records and performs auto-checkout if needed"""
+    # Get today's attendance records with no checkout that are over 8 hours old
+    today = timezone.now().date()
+    eight_hours_ago = timezone.now() - timezone.timedelta(hours=8)
+    
+    # Get records that need to be auto-checked out
+    unclosed_records = Attendance.objects.filter(
+        check_in__lte=eight_hours_ago,
+        check_out__isnull=True,
+        counted_as_missed=False  # Only process records we haven't counted yet
+    )
+    
+    checkout_count = 0
+    for record in unclosed_records:
+        if record.perform_auto_checkout():
+            checkout_count += 1
+    
+    print(f"Auto-checkout performed for {checkout_count} records")
+    return checkout_count
+
+# Function to update employee statuses based on leave
+def update_employee_statuses():
+    """Update employee statuses based on active leaves and return dates"""
+    today = timezone.now().date()
+    
+    # Find employees who should be on leave today
+    active_leaves = LeaveRequest.objects.filter(
+        status='Approved',
+        start_date__lte=today,
+        end_date__gte=today
+    ).select_related('employee')
+    
+    # Set these employees to ON_LEAVE status
+    for leave in active_leaves:
+        employee = leave.employee
+        if employee.employment_status != 'ON_LEAVE':
+            # Store previous status if not already tracked
+            if not hasattr(employee, 'previous_status'):
+                employee.previous_status = employee.employment_status
+            
+            # Update to ON_LEAVE
+            employee.employment_status = 'ON_LEAVE'
+            employee.save()
+    
+    # Find employees who should return from leave today
+    ending_leaves = LeaveRequest.objects.filter(
+        status='Approved',
+        end_date=today - timedelta(days=1)
+    ).select_related('employee')
+    
+    # Reset these employees to their previous status
+    for leave in ending_leaves:
+        employee = leave.employee
+        if employee.employment_status == 'ON_LEAVE':
+            # Get previous status or default to PERMANENT
+            previous_status = getattr(employee, 'previous_status', 'PERMANENT')
+            employee.employment_status = previous_status
+            
+            # Clear the previous status tracking
+            if hasattr(employee, 'previous_status'):
+                del employee.previous_status
+                
+            employee.save()
+    
+    print(f"Updated employee statuses: {len(active_leaves)} on leave, {len(ending_leaves)} returned")
+
+def schedule_status_updates():
+    """Schedule regular updates of employee statuses based on leaves"""
+    import threading
+    import time
+    
+    def background_updater():
+        while True:
+            try:
+                update_employee_statuses()
+            except Exception as e:
+                print(f"Error in employee status updater: {e}")
+            # Run daily (86400 seconds)
+            time.sleep(86400)
+    
+    thread = threading.Thread(target=background_updater, daemon=True)
+    thread.start()
+    print("Employee status background updater started")
+
+# Update existing schedule_auto_checkout_check function to include status updates
+def schedule_auto_checkout_check():
+    """Schedule regular checks for auto-checkout and status updates"""
+    import threading
+    import time
+    
+    def background_checker():
+        while True:
+            try:
+                check_for_auto_checkouts()
+                update_employee_statuses()  # Also update employee statuses
+            except Exception as e:
+                print(f"Error in background checker: {e}")
+            # Run every 15 minutes
+            time.sleep(900)
+    
+    thread = threading.Thread(target=background_checker, daemon=True)
+    thread.start()
+    print("Auto-checkout and employee status background checker started")
+
+# ✅ HR Dashboard & Management
+
+@login_required
+@hr_required
+def reset_all_missed_checkouts(request):
+    """Reset all employees' missed checkouts counters and restrictions"""
+    employees = Employee.objects.filter(missed_checkouts__gt=0)
+    count = employees.count()
+    
+    for employee in employees:
+        employee.missed_checkouts = 0
+        employee.is_restricted = False
+        employee.save()
+    
+    if count > 0:
+        messages.success(request, f"✅ Successfully reset missed checkouts for {count} employees.")
+    else:
+        messages.info(request, "No employees with missed checkouts found.")
+    
+    return redirect('hr_dashboard')
+
+@login_required
+@hr_required
+def hr_dashboard(request):
+    total_employees = Employee.objects.count()
+    pending_leaves = LeaveRequest.objects.filter(status='Pending').count()
+    recent_leaves = LeaveRequest.objects.order_by('-start_date')[:5]
+    active_employees = Employee.objects.filter(user__is_active=True).count()
+    inactive_employees = Employee.objects.filter(user__is_active=False).count()
+    
+    # Get employees with restrictions and missed checkouts
+    restricted_employees = Employee.objects.filter(is_restricted=True).order_by('-missed_checkouts')
+    employees_with_missed_checkouts = Employee.objects.filter(
+        is_restricted=False, 
+        missed_checkouts__gt=0
+    ).order_by('-missed_checkouts')
+    
+    # Get HR info for the logged-in user
+    hr_user = get_object_or_404(HR, user=request.user)
+    
+    context = {
+        'total_employees': total_employees,
+        'pending_leaves': pending_leaves,
+        'recent_leaves': recent_leaves,
+        'active_employees': active_employees,
+        'inactive_employees': inactive_employees,
+        'restricted_employees': restricted_employees,
+        'employees_with_missed_checkouts': employees_with_missed_checkouts,
+        'hr_user': hr_user
+    }
+    return render(request, 'employee/hr_dashboard.html', context)
+
+@login_required
+@hr_required
+def reset_employee_restriction(request, employee_id):
+    """Reset an employee's restriction and missed checkouts counter"""
+    try:
+        employee = Employee.objects.get(id=employee_id)
+        employee.missed_checkouts = 0
+        employee.is_restricted = False
+        employee.save()
+        
+        messages.success(request, f"✅ {employee.first_name} {employee.last_name}'s restriction has been reset successfully.")
+    except Employee.DoesNotExist:
+        messages.error(request, "❌ Employee not found.")
+    
+    # Redirect to appropriate page based on where the request came from
+    referer = request.META.get('HTTP_REFERER', '')
+    if 'admin' in referer:
+        return redirect('admin:employee_employee_changelist')
+    return redirect('hr_dashboard')
+
+# Function to check for employees who need auto-checkout
+def check_for_auto_checkouts():
+    """Checks all unclosed attendance records and performs auto-checkout if needed"""
+    # Get today's attendance records with no checkout that are over 8 hours old
+    today = timezone.now().date()
+    eight_hours_ago = timezone.now() - timezone.timedelta(hours=8)
+    
+    # Get records that need to be auto-checked out
+    unclosed_records = Attendance.objects.filter(
+        check_in__lte=eight_hours_ago,
+        check_out__isnull=True,
+        counted_as_missed=False  # Only process records we haven't counted yet
+    )
+    
+    checkout_count = 0
+    for record in unclosed_records:
+        if record.perform_auto_checkout():
+            checkout_count += 1
+    
+    print(f"Auto-checkout performed for {checkout_count} records")
+    return checkout_count
+
+@login_required
+@require_POST
+def upload_hr_profile_picture(request):
+    try:
+        # Get the HR record for this user
+        hr = get_object_or_404(HR, user=request.user)
+        
+        if 'profile_picture' in request.FILES:
+            hr.profile_picture = request.FILES['profile_picture']
+            hr.save()
+            return JsonResponse({
+                'success': True,
+                'image_url': hr.profile_picture.url
+            })
+        return JsonResponse({'success': False, 'error': 'No profile picture provided'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)})
+
+@login_required
+@csrf_protect
+@hr_required
+def edit_hr_profile(request):
+    """Allow HR users to edit their profile information"""
+    hr_user = get_object_or_404(HR, user=request.user)
+    # Get all available departments
+    departments = Department.objects.all().order_by('name')
+    
+    if request.method == 'POST':
+        # Get form data
+        hr_user.first_name = request.POST.get('first_name')
+        hr_user.last_name = request.POST.get('last_name')
+        hr_user.phone = request.POST.get('phone')
+        hr_user.email = request.POST.get('email')
+        hr_user.gender = request.POST.get('gender')
+        
+        # Handle department selection
+        department_id = request.POST.get('department')
+        if department_id:
+            try:
+                department = Department.objects.get(id=department_id)
+                hr_user.department = department.name
+            except Department.DoesNotExist:
+                hr_user.department = None
+        else:
+            hr_user.department = None
+        
+        try:
+            hr_user.save()
+            messages.success(request, "HR profile updated successfully!")
+        except Exception as e:
+            messages.error(request, f"Error updating HR profile: {str(e)}")
+        
+        return redirect('hr_profile')
+    
+    return render(request, 'employee/edit_hr_profile.html', {
+        'hr_user': hr_user,
+        'departments': departments
+    })
+
+@login_required
+@hr_required
+def hr_profile(request):
+    """View HR profile information"""
+    hr_user = get_object_or_404(HR, user=request.user)
+    return render(request, 'employee/hr_profile.html', {'hr_user': hr_user})
+
+@login_required
+@hr_required
+def change_employee_status(request, employee_id):
+    """Allow HR to change an employee's employment status"""
+    try:
+        # Convert string ID to integer explicitly
+        try:
+            employee_id = int(employee_id)
+        except (ValueError, TypeError):
+            messages.error(request, "Invalid employee ID format.")
+            return redirect('view_employee_list')
+        
+        employee = get_object_or_404(Employee, id=employee_id)
+        
+        if request.method == 'POST':
+            new_status = request.POST.get('employment_status')
+            
+            # Validate the status
+            valid_statuses = [status[0] for status in Employee.STATUS_CHOICES]
+            
+            if new_status in valid_statuses:
+                # Don't allow manual setting to ON_LEAVE - that's handled by leave approvals
+                if new_status != 'ON_LEAVE':
+                    old_status = employee.employment_status
+                    employee.employment_status = new_status
+                    employee.save()
+                    
+                    messages.success(request, f"{employee.first_name}'s status has been changed from {dict(Employee.STATUS_CHOICES).get(old_status)} to {dict(Employee.STATUS_CHOICES).get(new_status)}.")
+                else:
+                    messages.error(request, "Cannot manually set to 'On Leave' status. This is handled by leave approvals.")
+            else:
+                messages.error(request, "Invalid status selection.")
+        
+        return redirect('view_employee_details', employee_id=employee_id)
+    except Exception as e:
+        # Log the error
+        print(f"Error in change_employee_status: {str(e)}")
+        messages.error(request, "An error occurred while updating employee status.")
+        return redirect('view_employee_list')

@@ -1,0 +1,272 @@
+{% extends 'employee/base.html' %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-12">
+            <div class="feature-card">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0 text-accent">Leave Requests Management</h4>
+                        <a href="{% url 'hr_dashboard' %}" class="btn custom-btn-primary">
+                            <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+                        </a>
+                    </div>
+                </div>
+                
+                {% if messages %}
+                <div class="messages">
+                    {% for message in messages %}
+                    <div class="alert custom-alert alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table custom-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-accent">Employee</th>
+                                    <th class="text-accent">Leave Type</th>
+                                    <th class="text-accent">Department</th>
+                                    <th class="text-accent">Start Date</th>
+                                    <th class="text-accent">End Date</th>
+                                    <th class="text-accent">Days</th>
+                                    <th class="text-accent">Reason</th>
+                                    <th class="text-accent">Status</th>
+                                    <th class="text-accent">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for leave in leave_requests %}
+                                <tr>
+                                    <td>
+                                        <a href="{% url 'view_employee_details' leave.employee.id %}" class="text-primary">
+                                            {{ leave.employee.first_name }} {{ leave.employee.last_name }}
+                                        </a>
+                                    </td>
+                                    <td class="text-primary">{{ leave.leave_type.name }}</td>
+                                    <td class="text-primary">{{ leave.employee.department }}</td>
+                                    <td class="text-primary">{{ leave.start_date|date:"M d, Y" }}</td>
+                                    <td class="text-primary">{{ leave.end_date|date:"M d, Y" }}</td>
+                                    <td class="text-primary">{{ leave.days_requested }}</td>
+                                    <td class="text-primary">{{ leave.reason }}</td>
+                                    <td>
+                                        <span class="badge {% if leave.status == 'Approved' %}bg-success
+                                                     {% elif leave.status == 'Rejected' %}bg-danger
+                                                     {% elif leave.status == 'Cancelled' %}bg-secondary
+                                                     {% elif leave.status == 'Early_Return' or leave.status == 'Early_Return_Pending' %}bg-info
+                                                     {% else %}bg-warning{% endif %}">
+                                            {% if leave.status == 'Early_Return_Pending' %}Early Return
+                                            {% elif leave.status == 'Cancelled_Pending' %}Cancellation
+                                            {% else %}{{ leave.status }}{% endif %}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if leave.status == 'Pending' %}
+                                        <div class="btn-group">
+                                            <a href="{% url 'manage_leave' leave.id 'approve' %}" class="btn btn-sm custom-btn-primary">
+                                                <i class="fas fa-check"></i> Approve
+                                            </a>
+                                            <a href="{% url 'manage_leave' leave.id 'reject' %}" class="btn btn-sm custom-btn-secondary">
+                                                <i class="fas fa-times"></i> Reject
+                                            </a>
+                                        </div>
+                                        {% endif %}
+                                        {% if leave.status == 'Cancelled_Pending' %}
+                                        <div class="btn-group">
+                                            <a href="{% url 'manage_leave' leave.id 'approve_cancellation' %}" class="btn btn-sm custom-btn-primary">
+                                                <i class="fas fa-check"></i> Approve Cancellation
+                                            </a>
+                                            <a href="{% url 'manage_leave' leave.id 'reject_cancellation' %}" class="btn btn-sm custom-btn-secondary">
+                                                <i class="fas fa-times"></i> Reject
+                                            </a>
+                                        </div>
+                                        {% endif %}
+                                        {% if leave.status == 'Early_Return_Pending' %}
+                                        <div class="btn-group">
+                                            <a href="{% url 'manage_leave' leave.id 'approve_early_return' %}" class="btn btn-sm custom-btn-primary">
+                                                <i class="fas fa-check"></i> Approve Early Return
+                                            </a>
+                                            <a href="{% url 'manage_leave' leave.id 'reject_early_return' %}" class="btn btn-sm custom-btn-secondary">
+                                                <i class="fas fa-times"></i> Reject
+                                            </a>
+                                        </div>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="9" class="text-center text-primary">No leave requests found</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+:root {
+    --primary-dark: #0B0C10;
+    --secondary-dark: #1F2833;
+    --accent-color: #66FCF1;
+    --text-primary: #C5C6C7;
+    --text-secondary: #45A29E;
+    --card-bg: rgba(31, 40, 51, 0.95);
+}
+
+body {
+    background-color: var(--primary-dark);
+    color: var(--text-primary);
+}
+
+.feature-card {
+    background: var(--card-bg);
+    border: 1px solid var(--accent-color);
+    border-radius: 10px;
+    padding: 20px;
+    transition: all 0.3s ease;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.2);
+}
+
+.text-accent {
+    color: var(--accent-color) !important;
+}
+
+.text-primary {
+    color: var(--text-primary) !important;
+}
+
+.custom-table {
+    background: var(--card-bg);
+    color: var(--text-primary);
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.custom-table thead th {
+    background: rgba(102, 252, 241, 0.05);
+    border-bottom: 2px solid var(--accent-color);
+    padding: 1rem;
+    font-weight: 600;
+}
+
+.custom-table tbody td {
+    border-bottom: 1px solid rgba(102, 252, 241, 0.1);
+    padding: 1rem;
+    vertical-align: middle;
+    background: var(--card-bg);
+}
+
+.custom-table tbody tr:hover td {
+    background: rgba(102, 252, 241, 0.05);
+    transition: all 0.3s ease;
+}
+
+.badge {
+    padding: 0.5em 0.75em;
+    font-weight: 500;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    color: white;
+}
+
+.bg-success {
+    background-color: rgba(40, 167, 69, 0.8) !important;
+}
+
+.bg-danger {
+    background-color: rgba(220, 53, 69, 0.8) !important;
+}
+
+.bg-warning {
+    background-color: rgba(255, 193, 7, 0.8) !important;
+}
+
+.bg-info {
+    background-color: rgba(23, 162, 184, 0.8) !important;
+}
+
+.bg-secondary {
+    background-color: rgba(108, 117, 125, 0.8) !important;
+}
+
+.btn-group {
+    gap: 0.5rem;
+}
+
+.custom-btn-primary {
+    background: transparent;
+    border: 2px solid var(--accent-color);
+    color: var(--accent-color);
+    transition: all 0.3s ease;
+}
+
+.custom-btn-primary:hover {
+    background: var(--accent-color);
+    color: var(--primary-dark);
+    transform: translateY(-3px);
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.4);
+}
+
+.custom-btn-secondary {
+    background: transparent;
+    border: 2px solid var(--text-secondary);
+    color: var(--text-secondary);
+    transition: all 0.3s ease;
+}
+
+.custom-btn-secondary:hover {
+    background: var(--text-secondary);
+    color: var(--primary-dark);
+    transform: translateY(-3px);
+    box-shadow: 0 0 20px rgba(69, 162, 158, 0.4);
+}
+
+.custom-alert {
+    background: rgba(102, 252, 241, 0.1);
+    border: 1px solid var(--accent-color);
+    color: var(--text-primary);
+}
+
+.btn-close-white {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+a.text-primary {
+    text-decoration: none;
+    transition: all 0.3s ease;
+}
+
+a.text-primary:hover {
+    color: var(--accent-color) !important;
+    text-decoration: underline;
+}
+
+/* Ensure table cells maintain dark background */
+.table-responsive {
+    background: var(--card-bg);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* Improve table header visibility */
+.custom-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--secondary-dark);
+}
+</style>
+{% endblock %}

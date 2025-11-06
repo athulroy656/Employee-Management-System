@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">Payslip</h4>
+                </div>
+                <div class="card-body">
+                    <!-- Employee Details -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <h5>Employee Details</h5>
+                            <p><strong>Name:</strong> {{ employee.first_name }} {{ employee.last_name }}</p>
+                            <p><strong>Employee ID:</strong> {{ employee.id }}</p>
+                            <p><strong>Department:</strong> {{ employee.department }}</p>
+                            <p><strong>Position:</strong> {{ employee.job_title }}</p>
+                        </div>
+                        <div class="col-md-6 text-md-end">
+                            <h5>Payslip Details</h5>
+                            <p><strong>Month:</strong> {{ current_month|date:"F" }}</p>
+                            <p><strong>Year:</strong> {{ current_year }}</p>
+                            <p><strong>Date Generated:</strong> {% now "F d, Y" %}</p>
+                        </div>
+                    </div>
+
+                    <!-- Salary Details -->
+                    <div class="table-responsive">
+                        <table class="table table-bordered">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Description</th>
+                                    <th class="text-end">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Basic Salary</td>
+                                    <td class="text-end">₹{{ basic_salary|floatformat:2 }}</td>
+                                </tr>
+                                <tr>
+                                    <td>Tax (10%)</td>
+                                    <td class="text-end">₹{{ tax|floatformat:2 }}</td>
+                                </tr>
+                                <tr>
+                                    <td>Insurance</td>
+                                    <td class="text-end">₹{{ insurance|floatformat:2 }}</td>
+                                </tr>
+                                <tr class="table-danger">
+                                    <td><strong>Total Deductions</strong></td>
+                                    <td class="text-end"><strong>₹{{ total_deductions|floatformat:2 }}</strong></td>
+                                </tr>
+                                <tr class="table-success">
+                                    <td><strong>Net Salary</strong></td>
+                                    <td class="text-end"><strong>₹{{ net_salary|floatformat:2 }}</strong></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="mt-4">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <p class="mb-1"><strong>Bank Details:</strong></p>
+                                <p class="mb-1">Bank Name: Example Bank</p>
+                                <p class="mb-1">Account Number: XXXX-XXXX-XXXX-XXXX</p>
+                            </div>
+                            <div class="col-md-6 text-md-end">
+                                <p class="mb-1"><strong>For any queries, please contact:</strong></p>
+                                <p class="mb-1">HR Department</p>
+                                <p class="mb-1">Email: hr@example.com</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'employee_dashboard' %}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to Dashboard
+                        </a>
+                        <button onclick="window.print()" class="btn btn-primary">
+                            <i class="fas fa-print"></i> Print Payslip
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+@media print {
+    .card-footer {
+        display: none;
+    }
+    .btn {
+        display: none;
+    }
+}
+</style>
+{% endblock %} 

@@ -1,0 +1,687 @@
+{% extends 'employee/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- HR Profile Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="feature-card">
+                <div class="d-flex">
+                    <div class="profile-picture-container me-4">
+                        <div class="profile-picture-wrapper">
+                            {% if hr_user.profile_picture %}
+                                <img src="{{ hr_user.profile_picture.url }}" alt="Profile Picture" class="profile-picture rounded-circle" style="width: 80px; height: 80px; object-fit: cover;">
+                            {% else %}
+                                <div class="profile-placeholder rounded-circle d-flex align-items-center justify-content-center" style="width: 80px; height: 80px; background: rgba(102, 252, 241, 0.2); color: var(--accent-color); font-size: 1.5rem; font-weight: bold;">
+                                    {{ hr_user.first_name|slice:":1" }}{{ hr_user.last_name|slice:":1" }}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <form id="profile-picture-form" enctype="multipart/form-data" class="mt-2">
+                            {% csrf_token %}
+                            <input type="file" id="profile-picture-input" name="profile_picture" accept="image/*" class="d-none">
+                            <button type="button" class="btn btn-sm custom-btn-primary" onclick="document.getElementById('profile-picture-input').click()">
+                                <i class="fas fa-camera"></i> Change Photo
+                            </button>
+                        </form>
+                    </div>
+                    <div class="d-flex flex-column justify-content-center">
+                        <h4 class="text-accent mb-1">{{ hr_user.first_name }} {{ hr_user.last_name }}</h4>
+                        <p class="mb-1"><i class="fas fa-envelope text-accent me-2"></i>{{ hr_user.email }}</p>
+                        <p class="mb-1"><i class="fas fa-building text-accent me-2"></i>{{ hr_user.department }}</p>
+                        <p class="mb-0"><i class="fas fa-id-badge text-accent me-2"></i>HR Manager</p>
+                        <a href="{% url 'hr_profile' %}" class="btn btn-sm custom-btn-primary mt-2" style="width: fit-content;">
+                            <i class="fas fa-user-edit"></i> Edit Profile
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <h2 class="mb-0 text-accent">HR Dashboard</h2>
+                <div class="btn-group">
+                    <a href="{% url 'view_employee_list' %}" class="btn custom-btn-primary">
+                        <i class="fas fa-users"></i> Manage Employees
+                    </a>
+                    <a href="{% url 'view_leave_requests' %}" class="btn custom-btn-primary">
+                        <i class="fas fa-calendar-alt"></i> Leave Requests
+                    </a>
+                    <a href="{% url 'view_attendance_records' %}" class="btn custom-btn-primary">
+                        <i class="fas fa-clock"></i> Attendance
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row">
+        <div class="col-xl-3 col-sm-6 mb-4">
+            <div class="stat-card">
+                <div class="row">
+                    <div class="col-8">
+                        <div class="numbers">
+                            <p class="text-sm mb-0 text-capitalize font-weight-bold text-accent">Total Employees</p>
+                            <h5 class="font-weight-bolder mb-0 stat-value">
+                                {{ total_employees }}
+                            </h5>
+                        </div>
+                    </div>
+                    <div class="col-4 text-end">
+                        <div class="feature-icon">
+                            <i class="fas fa-users"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-sm-6 mb-4">
+            <div class="stat-card">
+                <div class="row">
+                    <div class="col-8">
+                        <div class="numbers">
+                            <p class="text-sm mb-0 text-capitalize font-weight-bold text-accent">Active Employees</p>
+                            <h5 class="font-weight-bolder mb-0 stat-value">
+                                {{ active_employees }}
+                            </h5>
+                        </div>
+                    </div>
+                    <div class="col-4 text-end">
+                        <div class="feature-icon">
+                            <i class="fas fa-user-check"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-sm-6 mb-4">
+            <div class="stat-card">
+                <div class="row">
+                    <div class="col-8">
+                        <div class="numbers">
+                            <p class="text-sm mb-0 text-capitalize font-weight-bold text-accent">Pending Leaves</p>
+                            <h5 class="font-weight-bolder mb-0 stat-value">
+                                {{ pending_leaves }}
+                            </h5>
+                        </div>
+                    </div>
+                    <div class="col-4 text-end">
+                        <div class="feature-icon">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-sm-6 mb-4">
+            <div class="stat-card">
+                <div class="row">
+                    <div class="col-8">
+                        <div class="numbers">
+                            <p class="text-sm mb-0 text-capitalize font-weight-bold text-accent">Inactive Employees</p>
+                            <h5 class="font-weight-bolder mb-0 stat-value">
+                                {{ inactive_employees }}
+                            </h5>
+                        </div>
+                    </div>
+                    <div class="col-4 text-end">
+                        <div class="feature-icon">
+                            <i class="fas fa-user-times"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="feature-card">
+                <h5 class="text-accent mb-3">Quick Actions</h5>
+                <div class="row g-3">
+                    <div class="col-md-3 col-6">
+                        <a href="{% url 'view_employee_list' %}" class="btn custom-btn-primary w-100">
+                            <i class="fas fa-users me-2"></i> Manage Employees
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <a href="{% url 'view_leave_requests' %}" class="btn custom-btn-primary w-100">
+                            <i class="fas fa-calendar-alt me-2"></i> Leave Requests
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <a href="{% url 'view_attendance_records' %}" class="btn custom-btn-primary w-100">
+                            <i class="fas fa-clock me-2"></i> Attendance Records
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <a href="{% url 'view_employee_list' %}" class="btn custom-btn-primary w-100" data-bs-toggle="modal" data-bs-target="#employeeSearchModal">
+                            <i class="fas fa-search me-2"></i> View Employee Details
+                        </a>
+                    </div>
+
+                    <div class="col-md-3 col-6">
+                        <a href="{% url 'hr_profile' %}" class="btn custom-btn-primary w-100">
+                            <i class="fas fa-user-edit me-2"></i> My Profile
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <a href="{% url 'manage_restrictions' %}" class="btn custom-btn-primary w-100">
+                            <i class="fas fa-user-lock me-2"></i> Manage Restrictions
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Leave Requests -->
+    <div class="row">
+        <div class="col-12">
+            <div class="feature-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="text-accent mb-0">Recent Leave Requests</h5>
+                    <a href="{% url 'view_leave_requests' %}" class="btn custom-btn-primary btn-sm">View All</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table custom-table">
+                        <thead>
+                            <tr>
+                                <th class="text-accent">Employee</th>
+                                <th class="text-accent">Leave Type</th>
+                                <th class="text-accent">Start Date</th>
+                                <th class="text-accent">End Date</th>
+                                <th class="text-accent">Status</th>
+                                <th class="text-accent">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for leave in recent_leaves %}
+                            <tr>
+                                <td class="text-primary">{{ leave.employee.get_full_name }}</td>
+                                <td class="text-primary">{{ leave.leave_type.name }}</td>
+                                <td class="text-primary">{{ leave.start_date|date:"M d, Y" }}</td>
+                                <td class="text-primary">{{ leave.end_date|date:"M d, Y" }}</td>
+                                <td>
+                                    <span class="badge {% if leave.status == 'Pending' %}bg-warning
+                                                     {% elif leave.status == 'Approved' %}bg-success
+                                                     {% elif leave.status == 'Rejected' %}bg-danger
+                                                     {% elif leave.status == 'Cancelled' %}bg-secondary
+                                                     {% elif leave.status == 'Early_Return_Rejected' %}bg-danger
+                                                     {% elif leave.status == 'Cancellation_Rejected' %}bg-danger
+                                                     {% elif leave.status == 'Early_Return' or leave.status == 'Early_Return_Pending' %}bg-info
+                                                     {% elif leave.status == 'Cancelled_Pending' %}bg-warning
+                                                     {% else %}bg-secondary{% endif %}">
+                                        {% if leave.status == 'Early_Return_Pending' %}Early Return Pending
+                                        {% elif leave.status == 'Early_Return_Rejected' %}Early Return Rejected
+                                        {% elif leave.status == 'Cancelled_Pending' %}Cancellation Pending
+                                        {% elif leave.status == 'Cancellation_Rejected' %}Cancellation Rejected
+                                        {% else %}{{ leave.status }}{% endif %}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if leave.status == 'Pending' %}
+                                    <div class="btn-group">
+                                        <a href="{% url 'manage_leave' leave.id 'approve' %}" class="btn btn-sm custom-btn-primary">
+                                            <i class="fas fa-check"></i>
+                                        </a>
+                                        <a href="{% url 'manage_leave' leave.id 'reject' %}" class="btn btn-sm custom-btn-primary">
+                                            <i class="fas fa-times"></i>
+                                        </a>
+                                    </div>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center text-primary">No recent leave requests found</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Employee Restrictions Section -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="feature-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="text-accent mb-0">Employee Restrictions</h5>
+                    {% if restricted_employees or employees_with_missed_checkouts %}
+                    <div class="btn-group">
+                        <a href="{% url 'reset_all_missed_checkouts' %}" class="btn custom-btn-primary btn-sm" onclick="return confirm('Are you sure you want to reset ALL missed checkouts?')">
+                            <i class="fas fa-redo-alt me-1"></i> Reset Missed Checkouts
+                        </a>
+                        <a href="{% url 'reset_all_restrictions' %}" class="btn custom-btn-primary btn-sm" onclick="return confirm('Are you sure you want to reset ALL employee restrictions?')">
+                            <i class="fas fa-unlock me-1"></i> Reset All Restrictions
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+                {% if restricted_employees %}
+                    <div class="table-responsive">
+                        <table class="table custom-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-accent">Employee</th>
+                                    <th class="text-accent">Missed Checkouts</th>
+                                    <th class="text-accent">Status</th>
+                                    <th class="text-accent">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for employee in restricted_employees %}
+                                <tr>
+                                    <td class="text-primary">{{ employee.first_name }} {{ employee.last_name }}</td>
+                                    <td>
+                                        <span class="badge bg-danger">{{ employee.missed_checkouts }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-danger">Restricted</span>
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'reset_employee_restriction' employee.id %}" class="btn btn-sm custom-btn-primary">
+                                            Reset Restriction
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% elif employees_with_missed_checkouts %}
+                    <div class="table-responsive">
+                        <table class="table custom-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-accent">Employee</th>
+                                    <th class="text-accent">Missed Checkouts</th>
+                                    <th class="text-accent">Status</th>
+                                    <th class="text-accent">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for employee in employees_with_missed_checkouts %}
+                                <tr>
+                                    <td class="text-primary">{{ employee.first_name }} {{ employee.last_name }}</td>
+                                    <td>
+                                        <span class="badge bg-warning text-dark">{{ employee.missed_checkouts }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-warning text-dark">Warning</span>
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'reset_employee_restriction' employee.id %}" class="btn btn-sm custom-btn-primary">
+                                            Reset Counter
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-center my-3 text-primary">No employees with restrictions or missed checkouts</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Employee Search Modal -->
+<div class="modal fade" id="employeeSearchModal" tabindex="-1" aria-labelledby="employeeSearchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="employeeSearchModalLabel">Find Employee</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="employeeSearchInput" class="form-label">Search by Name or ID</label>
+                    <input type="text" class="form-control" id="employeeSearchInput" placeholder="Enter employee name or ID">
+                </div>
+                <div class="mb-3">
+                    <label for="departmentFilter" class="form-label">Department</label>
+                    <select class="form-select" id="departmentFilter">
+                        <option value="">All Departments</option>
+                        {% for dept in departments %}
+                        <option value="{{ dept.id }}">{{ dept.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div id="employeeSearchResults" class="mt-4">
+                    <!-- Results will be displayed here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <a href="{% url 'view_employee_list' %}" class="btn btn-primary">View All Employees</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+:root {
+    --primary-dark: #0B0C10;
+    --secondary-dark: #1F2833;
+    --accent-color: #66FCF1;
+    --text-primary: #C5C6C7;
+    --text-secondary: #45A29E;
+    --card-bg: rgba(31, 40, 51, 0.95);
+}
+
+body {
+    background-color: var(--primary-dark);
+    color: var(--text-primary);
+}
+
+.text-accent {
+    color: var(--accent-color) !important;
+}
+
+.text-primary {
+    color: var(--text-primary) !important;
+}
+
+.stat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--accent-color);
+    border-radius: 10px;
+    padding: 20px;
+    transition: all 0.3s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.2);
+}
+
+.stat-value {
+    color: var(--accent-color);
+    font-size: 1.5rem;
+    font-weight: bold;
+}
+
+.feature-card {
+    background: var(--card-bg);
+    border: 1px solid var(--accent-color);
+    border-radius: 10px;
+    padding: 20px;
+    transition: all 0.3s ease;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.2);
+}
+
+.feature-icon {
+    font-size: 1.5rem;
+    color: var(--accent-color);
+}
+
+.custom-btn-primary {
+    background: transparent;
+    border: 2px solid var(--accent-color);
+    color: var(--accent-color);
+    transition: all 0.3s ease;
+}
+
+.custom-btn-primary:hover {
+    background: var(--accent-color);
+    color: var(--primary-dark);
+    transform: translateY(-3px);
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.4);
+}
+
+.custom-table {
+    color: var(--text-primary);
+    border-color: var(--accent-color);
+    background: var(--card-bg);
+}
+
+.custom-table thead th {
+    background: rgba(102, 252, 241, 0.05);
+    border-bottom: 2px solid var(--accent-color);
+    font-weight: 600;
+    padding: 1rem;
+    color: var(--accent-color);
+}
+
+.custom-table tbody td {
+    border-bottom: 1px solid rgba(102, 252, 241, 0.2);
+    padding: 1rem;
+    color: var(--text-primary);
+    background: var(--card-bg);
+}
+
+.custom-table tbody tr:hover {
+    background: rgba(102, 252, 241, 0.1);
+}
+
+/* Table specific styles */
+.table-responsive {
+    border-radius: 0.5rem;
+    overflow: hidden;
+    background: var(--card-bg);
+}
+
+.custom-table tbody tr {
+    transition: all 0.3s ease;
+    background: var(--card-bg);
+}
+
+.custom-table tbody tr:hover {
+    background: rgba(102, 252, 241, 0.1);
+    transform: translateX(5px);
+}
+
+.custom-table tbody tr td {
+    transition: all 0.3s ease;
+    background: transparent;
+}
+
+.custom-table tbody tr:hover td {
+    color: var(--accent-color);
+}
+
+.badge {
+    padding: 0.5em 0.75em;
+    font-weight: 500;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.bg-warning {
+    background-color: rgba(255, 167, 38, 0.9) !important;
+}
+
+.bg-success {
+    background-color: rgba(102, 187, 106, 0.9) !important;
+}
+
+.bg-danger {
+    background-color: rgba(239, 83, 80, 0.9) !important;
+}
+
+.bg-secondary {
+    background-color: rgba(108, 117, 125, 0.9) !important;
+}
+
+.bg-info {
+    background-color: rgba(38, 198, 218, 0.9) !important;
+}
+
+.btn-group {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.btn-group .btn-sm {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    border-radius: 0.2rem;
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Employee search functionality
+        const searchInput = document.getElementById('employeeSearchInput');
+        const departmentFilter = document.getElementById('departmentFilter');
+        const resultsContainer = document.getElementById('employeeSearchResults');
+        
+        if (searchInput && departmentFilter) {
+            // Debounce function to prevent too many requests
+            function debounce(func, wait) {
+                let timeout;
+                return function() {
+                    const context = this;
+                    const args = arguments;
+                    clearTimeout(timeout);
+                    timeout = setTimeout(() => func.apply(context, args), wait);
+                };
+            }
+            
+            // Function to search employees
+            const searchEmployees = debounce(function() {
+                const query = searchInput.value.trim();
+                const department = departmentFilter.value;
+                
+                if (query.length < 2 && !department) {
+                    resultsContainer.innerHTML = '<p class="text-muted">Enter at least 2 characters to search</p>';
+                    return;
+                }
+                
+                resultsContainer.innerHTML = '<div class="text-center"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>';
+                
+                // Make AJAX request to search employees
+                fetch(`/api/search-employees/?query=${encodeURIComponent(query)}&department=${encodeURIComponent(department)}`, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.employees && data.employees.length > 0) {
+                        let html = '<div class="list-group">';
+                        data.employees.forEach(employee => {
+                            html += `<a href="/employees/${employee.id}/" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">${employee.first_name} ${employee.last_name}</h6>
+                                        <small>${employee.department || 'No Department'} | ${employee.job_title || 'No Job Title'}</small>
+                                    </div>
+                                    <span class="badge ${employee.is_active ? 'bg-success' : 'bg-danger'} rounded-pill">
+                                        ${employee.is_active ? 'Active' : 'Inactive'}
+                                    </span>
+                                </div>
+                            </a>`;
+                        });
+                        html += '</div>';
+                        resultsContainer.innerHTML = html;
+                    } else {
+                        resultsContainer.innerHTML = '<p class="text-muted">No employees found matching your criteria</p>';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error searching employees:', error);
+                    resultsContainer.innerHTML = '<p class="text-danger">Error searching employees. Please try again.</p>';
+                });
+            }, 300);
+            
+            // Add event listeners
+            searchInput.addEventListener('input', searchEmployees);
+            departmentFilter.addEventListener('change', searchEmployees);
+        }
+        
+        // Profile picture upload
+        document.getElementById('profile-picture-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            // Validate file type
+            if (!file.type.startsWith('image/')) {
+                alert('Please select an image file');
+                return;
+            }
+
+            // Validate file size (5MB max)
+            if (file.size > 5 * 1024 * 1024) {
+                alert('File size must be less than 5MB');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('profile_picture', file);
+            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+
+            // Show loading state
+            const button = document.querySelector('#profile-picture-form button');
+            const originalText = button.innerHTML;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
+            button.disabled = true;
+
+            fetch('{% url "upload_hr_profile_picture" %}', {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Update profile picture
+                    const pictureContainer = document.querySelector('.profile-picture-wrapper');
+                    pictureContainer.innerHTML = `<img src="${data.image_url}" alt="Profile Picture" class="profile-picture rounded-circle" style="width: 80px; height: 80px; object-fit: cover;">`;
+                    
+                    // Show success message
+                    const alert = document.createElement('div');
+                    alert.className = 'alert alert-success alert-dismissible fade show mt-3';
+                    alert.innerHTML = `
+                        <strong>Success!</strong> Profile picture updated successfully.
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    `;
+                    document.querySelector('.profile-picture-container').appendChild(alert);
+                    
+                    // Auto dismiss after 3 seconds
+                    setTimeout(() => {
+                        alert.remove();
+                    }, 3000);
+                } else {
+                    throw new Error(data.error || 'Failed to update profile picture');
+                }
+            })
+            .catch(error => {
+                // Show error message
+                const alert = document.createElement('div');
+                alert.className = 'alert alert-danger alert-dismissible fade show mt-3';
+                alert.innerHTML = `
+                    <strong>Error!</strong> ${error.message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                `;
+                document.querySelector('.profile-picture-container').appendChild(alert);
+            })
+            .finally(() => {
+                // Reset button state
+                button.innerHTML = originalText;
+                button.disabled = false;
+            });
+        });
+    });
+</script>
+{% endblock %}

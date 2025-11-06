@@ -1,0 +1,255 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-dark: #0B0C10;
+            --secondary-dark: #1F2833;
+            --accent-color: #66FCF1;
+            --text-primary: #FFFFFF;
+            --text-secondary: #66FCF1;
+            --card-bg: rgba(31, 40, 51, 0.95);
+        }
+
+        body {
+            background-color: var(--primary-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            background-color: var(--secondary-dark);
+            min-height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 250px;
+            padding-top: 20px;
+            z-index: 100;
+        }
+
+        .sidebar .nav-link {
+            color: var(--text-primary);
+            padding: 12px 20px;
+            margin: 4px 16px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar .nav-link:hover {
+            background-color: var(--accent-color);
+            color: var(--primary-dark);
+        }
+
+        .sidebar .nav-link.active {
+            background-color: var(--accent-color);
+            color: var(--primary-dark);
+        }
+
+        .sidebar .nav-link i {
+            width: 24px;
+            text-align: center;
+            margin-right: 8px;
+        }
+
+        .main-content {
+            margin-left: 250px;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .navbar {
+            background-color: var(--secondary-dark);
+            padding: 1rem;
+        }
+
+        .navbar-brand {
+            color: var(--accent-color) !important;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-header {
+            background-color: rgba(0, 0, 0, 0.2);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .table {
+            color: var(--text-primary);
+        }
+
+        .table thead th {
+            background-color: rgba(0, 0, 0, 0.2);
+            color: var(--text-secondary);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .table td {
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-primary {
+            background-color: var(--accent-color);
+            border-color: var(--accent-color);
+            color: var(--primary-dark);
+        }
+
+        .btn-primary:hover {
+            background-color: #45a29e;
+            border-color: #45a29e;
+        }
+
+        /* Badge Styles */
+        .badge {
+            color: var(--primary-dark);
+            font-weight: 500;
+        }
+        
+        .badge.bg-info {
+            background-color: var(--accent-color) !important;
+            color: var(--primary-dark);
+        }
+        
+        .badge.bg-warning {
+            background-color: #ffc107 !important;
+            color: #212529;
+        }
+        
+        .badge.bg-success {
+            background-color: #66FCF1 !important;
+            color: var(--primary-dark);
+        }
+
+        /* Attendance Info Styles */
+        .attendance-info {
+            background-color: rgba(31, 40, 51, 0.5);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .attendance-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+
+        .attendance-item i {
+            width: 30px;
+            color: var(--accent-color);
+            margin-right: 10px;
+        }
+        
+        /* Profile and department info */
+        .card-text {
+            color: var(--text-primary) !important;
+        }
+        
+        .text-muted {
+            color: #a0a0a0 !important;
+        }
+        
+        /* Employee Info Styles */
+        .text-accent {
+            color: var(--accent-color) !important;
+        }
+        
+        .employee-info {
+            color: #e0e0e0 !important;
+            font-size: 1rem;
+            margin-top: 0.5rem;
+        }
+        
+        .employee-id {
+            color: #a0a0a0 !important;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="text-center mb-4">
+            <h3 class="text-light">EMS</h3>
+        </div>
+        <nav class="nav flex-column">
+            {% if user.is_authenticated %}
+                {% if user.is_hr %}
+                    <!-- HR Navigation -->
+                    <a class="nav-link {% if request.resolver_match.url_name == 'hr_dashboard' %}active{% endif %}" href="{% url 'hr_dashboard' %}">
+                        <i class="fas fa-chart-line"></i> Dashboard
+                    </a>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'view_employee_list' %}active{% endif %}" href="{% url 'view_employee_list' %}">
+                        <i class="fas fa-users"></i> Manage Employees
+                    </a>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'view_leave_requests' %}active{% endif %}" href="{% url 'view_leave_requests' %}">
+                        <i class="fas fa-calendar-alt"></i> Leave Requests
+                    </a>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'view_attendance_records' %}active{% endif %}" href="{% url 'view_attendance_records' %}">
+                        <i class="fas fa-clock"></i> Attendance Records
+                    </a>
+
+                {% else %}
+                    <!-- Employee Navigation -->
+                    {% if user.is_active %}
+                    <a class="nav-link {% if request.resolver_match.url_name == 'employee_dashboard' %}active{% endif %}" href="{% url 'employee_dashboard' %}">
+                        <i class="fas fa-home"></i> Dashboard
+                    </a>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'check_in_out' %}active{% endif %}" href="{% url 'check_in_out' %}">
+                        <i class="fas fa-clock"></i> Check In/Out
+                    </a>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'leave_management' %}active{% endif %}" href="{% url 'leave_management' %}">
+                        <i class="fas fa-calendar"></i> Leave Management
+                    </a>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'view_attendance' %}active{% endif %}" href="{% url 'view_attendance' %}">
+                        <i class="fas fa-history"></i> Attendance History
+                    </a>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'contact_hr' %}active{% endif %}" href="{% url 'contact_hr' %}">
+                        <i class="fas fa-envelope"></i> Contact HR
+                    </a>
+                    {% else %}
+                    <a class="nav-link {% if request.resolver_match.url_name == 'contact_hr' %}active{% endif %}" href="{% url 'contact_hr' %}">
+                        <i class="fas fa-envelope"></i> Contact HR
+                        <span class="badge bg-warning">Account Deactivated</span>
+                    </a>
+                    {% endif %}
+                {% endif %}
+                <div class="dropdown-divider my-3"></div>
+                <a class="nav-link" href="{% url 'logout' %}">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            {% endif %}
+        </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html> 

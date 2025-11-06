@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #0f172a, #334155);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            border-radius: 5px 5px 0 0;
+        }
+        .content {
+            background: #f9fafb;
+            padding: 20px;
+            border-radius: 0 0 5px 5px;
+            border: 1px solid #e5e7eb;
+        }
+        .button {
+            display: inline-block;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #0f172a, #334155);
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: #6b7280;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Welcome to Employee Management System</h1>
+    </div>
+    
+    <div class="content">
+        <p>Hello {{ user.first_name }},</p>
+        
+        <p>Thank you for registering with our Employee Management System. To complete your registration and verify your email address, please click the button below:</p>
+        
+        <div style="text-align: center;">
+            <a href="http://{{ domain }}{% url 'verify_email' uid=uid token=token %}" class="button">
+                Verify Email Address
+            </a>
+        </div>
+        
+        <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
+        <p>http://{{ domain }}{% url 'verify_email' uid=uid token=token %}</p>
+        
+        <p>This link will expire in 24 hours.</p>
+        
+        <p>Best regards,<br>HR Team</p>
+    </div>
+    
+    <div class="footer">
+        <p>This is an automated message, please do not reply to this email.</p>
+    </div>
+</body>
+</html> 

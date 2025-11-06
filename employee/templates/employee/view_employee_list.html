@@ -1,0 +1,656 @@
+{% extends 'employee/base.html' %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <h2 class="mb-0 text-accent">Employee Management</h2>
+                <a href="{% url 'add_employee' %}" class="btn custom-btn-primary">
+                    <i class="fas fa-plus"></i> Add New Employee
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% if error_message %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="alert custom-alert">
+                <i class="fas fa-exclamation-triangle"></i> {{ error_message }}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if messages %}
+    <div class="row mb-4">
+        <div class="col-12">
+            {% for message in messages %}
+            <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}custom-alert{% endif %}">
+                <i class="fas fa-{% if message.tags == 'error' %}exclamation-triangle{% else %}info-circle{% endif %}"></i> {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Search and Filter -->
+    <div class="feature-card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" name="search" class="form-control custom-input" placeholder="Search employees..." value="{{ search_query }}">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select name="department" class="form-select custom-select">
+                        <option value="">All Departments</option>
+                        {% for dept in departments %}
+                            {% if dept and dept != '' %}
+                            <option value="{{ dept }}" {% if dept == department_filter %}selected{% endif %}>
+                                {{ dept }}
+                            </option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select name="status" class="form-select custom-select">
+                        <option value="">All Account Status</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive Only</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select name="employment_status" class="form-select custom-select">
+                        <option value="">All Employment Types</option>
+                        <option value="PROBATION" {% if employment_status_filter == 'PROBATION' %}selected{% endif %}>On Probation</option>
+                        <option value="PERMANENT" {% if employment_status_filter == 'PERMANENT' %}selected{% endif %}>Permanent</option>
+                        <option value="ON_LEAVE" {% if employment_status_filter == 'ON_LEAVE' %}selected{% endif %}>On Leave</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn custom-btn-primary w-100">Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Employee Stats -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <a href="?{% if search_query %}search={{ search_query }}{% endif %}{% if department_filter %}&department={{ department_filter }}{% endif %}" class="text-decoration-none">
+                <div class="feature-card dashboard-card {% if not status_filter and not employment_status_filter %}active-filter{% endif %}">
+                    <div class="card-body text-center">
+                        <i class="fas fa-users fa-3x text-info mb-3"></i>
+                        <h3 class="text-accent">{{ total_count }}</h3>
+                        <p class="text-primary mb-0">Total Employees</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-4">
+            <a href="?status=active{% if employment_status_filter %}&employment_status={{ employment_status_filter }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}{% if department_filter %}&department={{ department_filter }}{% endif %}" class="text-decoration-none">
+                <div class="feature-card dashboard-card {% if status_filter == 'active' %}active-filter{% endif %}">
+                    <div class="card-body text-center">
+                        <i class="fas fa-user-check fa-3x text-success mb-3"></i>
+                        <h3 class="text-accent">{{ active_count }}</h3>
+                        <p class="text-primary mb-0">Active</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-4">
+            <a href="?status=inactive{% if employment_status_filter %}&employment_status={{ employment_status_filter }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}{% if department_filter %}&department={{ department_filter }}{% endif %}" class="text-decoration-none">
+                <div class="feature-card dashboard-card {% if status_filter == 'inactive' %}active-filter{% endif %}">
+                    <div class="card-body text-center">
+                        <i class="fas fa-user-times fa-3x text-danger mb-3"></i>
+                        <h3 class="text-accent">{{ inactive_count }}</h3>
+                        <p class="text-primary mb-0">Inactive</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Employment Status Stats -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <a href="?employment_status=PROBATION{% if search_query %}&search={{ search_query }}{% endif %}{% if department_filter %}&department={{ department_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="text-decoration-none">
+                <div class="feature-card dashboard-card {% if employment_status_filter == 'PROBATION' %}active-filter{% endif %}">
+                    <div class="card-body text-center">
+                        <i class="fas fa-user-graduate fa-3x text-warning mb-3"></i>
+                        <h3 class="text-accent">{{ probation_count }}</h3>
+                        <p class="text-primary mb-0">On Probation</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-4">
+            <a href="?employment_status=PERMANENT{% if search_query %}&search={{ search_query }}{% endif %}{% if department_filter %}&department={{ department_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="text-decoration-none">
+                <div class="feature-card dashboard-card {% if employment_status_filter == 'PERMANENT' %}active-filter{% endif %}">
+                    <div class="card-body text-center">
+                        <i class="fas fa-user-shield fa-3x text-success mb-3"></i>
+                        <h3 class="text-accent">{{ permanent_count }}</h3>
+                        <p class="text-primary mb-0">Permanent</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-4">
+            <a href="?employment_status=ON_LEAVE{% if search_query %}&search={{ search_query }}{% endif %}{% if department_filter %}&department={{ department_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="text-decoration-none">
+                <div class="feature-card dashboard-card {% if employment_status_filter == 'ON_LEAVE' %}active-filter{% endif %}">
+                    <div class="card-body text-center">
+                        <i class="fas fa-calendar-alt fa-3x text-primary mb-3"></i>
+                        <h3 class="text-accent">{{ on_leave_count }}</h3>
+                        <p class="text-primary mb-0">On Leave</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Employee List -->
+    <div class="row">
+        {% for employee in employees %}
+            <div class="col-md-4 mb-4">
+                {% if employee.id %}
+                <a href="{% url 'view_employee_details' employee.id %}" class="employee-card-link">
+                {% endif %}
+                <div class="feature-card h-100 {% if employee.user and not employee.user.is_active %}inactive-card{% endif %} {% if employee.employment_status == 'ON_LEAVE' %}on-leave-card{% endif %} employee-card">
+                    <div class="card-body">
+                        <!-- Status Indicator Strip -->
+                        <div class="status-strip {% if employee.user and employee.user.is_active %}active{% endif %} {% if employee.employment_status == 'ON_LEAVE' %}on-leave{% elif employee.employment_status == 'PROBATION' %}probation{% elif employee.employment_status == 'PERMANENT' %}permanent{% endif %}">
+                            <i class="fas {% if employee.employment_status == 'ON_LEAVE' %}fa-calendar-alt{% elif employee.employment_status == 'PROBATION' %}fa-user-graduate{% elif employee.employment_status == 'PERMANENT' %}fa-user-shield{% else %}fa-user{% endif %}"></i>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div>
+                                <h5 class="card-title mb-1 text-accent">{{ employee.first_name|default:"N/A" }} {{ employee.last_name|default:"" }}</h5>
+                                <p class="text-primary mb-0">
+                                    <i class="fas fa-id-badge"></i> {{ employee.employee_id|default:"ID Not Set" }}
+                                </p>
+                                <!-- Status Text -->
+                                <p class="status-text mb-0 mt-1">
+                                    {% if employee.employment_status == 'ON_LEAVE' %}
+                                        <span class="text-primary"><i class="fas fa-clock"></i> Returns: {{ employee.user.leaverequest_set.first.end_date|date:"d M" }}</span>
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <div class="dropdown">
+                                <button class="btn btn-link text-accent" type="button" data-bs-toggle="dropdown" onclick="event.stopPropagation();">
+                                    <i class="fas fa-ellipsis-v"></i>
+                                </button>
+                                <ul class="dropdown-menu custom-dropdown">
+                                    <li>
+                                        {% if employee.id %}
+                                        <a class="dropdown-item" href="{% url 'view_employee_details' employee.id %}">
+                                            <i class="fas fa-eye"></i> View Details
+                                        </a>
+                                        {% endif %}
+                                    </li>
+                                    {% if employee.user and employee.id %}
+                                    <li>
+                                        <a class="dropdown-item" href="{% url 'toggle_employee_status' employee.id %}" onclick="event.stopPropagation();">
+                                            {% if employee.user.is_active %}
+                                            <i class="fas fa-user-times text-danger"></i> Deactivate
+                                            {% else %}
+                                            <i class="fas fa-user-check text-success"></i> Activate
+                                            {% endif %}
+                                        </a>
+                                    </li>
+                                    {% endif %}
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="employee-info">
+                            <p class="mb-2 text-primary">
+                                <i class="fas fa-envelope text-accent"></i>
+                                <span class="text-primary">{{ employee.email|default:"Email Not Set" }}</span>
+                            </p>
+                            <p class="mb-2 text-primary">
+                                <i class="fas fa-phone text-accent"></i>
+                                <span class="text-primary">{{ employee.phone_number|default:"Not Set" }}</span>
+                            </p>
+                            <p class="mb-2 text-primary">
+                                <i class="fas fa-building text-accent"></i>
+                                {{ employee.department|default:"Department Not Set" }}
+                            </p>
+                            <p class="mb-0 text-primary">
+                                <i class="fas fa-briefcase text-accent"></i>
+                                {{ employee.job_title|default:"Position Not Set" }}
+                            </p>
+                        </div>
+
+                        <div class="mt-3 pt-3 border-top border-accent">
+                            <div class="row text-center">
+                                <div class="col">
+                                    <h6 class="mb-1 text-accent">Leave Requests</h6>
+                                    {% if employee.user %}
+                                    <span class="badge bg-primary">{{ employee.user.leaverequest_set.count }}</span>
+                                    {% else %}
+                                    <span class="badge bg-primary">0</span>
+                                    {% endif %}
+                                </div>
+                                <div class="col">
+                                    <h6 class="mb-1 text-accent">Attendance</h6>
+                                    <span class="badge bg-success">{{ employee.attendance_set.count }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-footer border-top border-accent">
+                        <div class="d-flex justify-content-end align-items-center">
+                            <div>
+                                {% if employee.id %}
+                                <a href="{% url 'view_employee_details' employee.id %}" class="btn btn-sm custom-btn-primary me-1" onclick="event.stopPropagation();">
+                                    <i class="fas fa-id-card"></i> View & Assign
+                                </a>
+                                {% endif %}
+                                {% if employee.user %}
+                                <a href="{% url 'toggle_employee_status' employee.id %}" class="btn btn-sm {% if employee.user.is_active %}btn-danger{% else %}btn-success{% endif %}" onclick="event.stopPropagation();">
+                                    {% if employee.user.is_active %}
+                                    <i class="fas fa-user-times"></i> Deactivate
+                                    {% else %}
+                                    <i class="fas fa-user-check"></i> Activate
+                                    {% endif %}
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% if employee.id %}
+                </a>
+                {% endif %}
+            </div>
+        {% empty %}
+            <div class="col-12">
+                <div class="alert custom-alert">
+                    <i class="fas fa-info-circle"></i> No employees found matching your search criteria.
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<style>
+:root {
+    --primary-dark: #0B0C10;
+    --secondary-dark: #1F2833;
+    --accent-color: #66FCF1;
+    --text-primary: #C5C6C7;
+    --text-secondary: #45A29E;
+    --card-bg: rgba(31, 40, 51, 0.95);
+    --success-color: #28a745;
+    --danger-color: #dc3545;
+    --warning-color: #ffc107;
+    --leave-color: #007bff;
+}
+
+.employee-card-link {
+    text-decoration: none;
+    display: block;
+    color: inherit;
+    position: relative;
+}
+
+.employee-card-link:hover {
+    text-decoration: none;
+    color: inherit;
+}
+
+.employee-card-link:hover .employee-card {
+    transform: translateY(-5px);
+    border-color: var(--accent-color);
+    border-width: 2px;
+    box-shadow: 0 0 25px rgba(102, 252, 241, 0.3);
+}
+
+.employee-card-link:hover .card-title {
+    text-shadow: 0 0 10px rgba(102, 252, 241, 0.5);
+}
+
+.employee-card {
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.employee-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    border-style: solid;
+    border-width: 0 0 20px 20px;
+    border-color: transparent transparent var(--accent-color) transparent;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.employee-card-link:hover .employee-card::after {
+    opacity: 1;
+}
+
+.employee-card .btn,
+.employee-card .dropdown-toggle {
+    position: relative;
+    z-index: 2;
+}
+
+.inactive-card {
+    border-color: rgba(220, 53, 69, 0.5);
+    background: rgba(31, 40, 51, 0.8);
+}
+
+.inactive-card::after {
+    border-color: transparent transparent var(--danger-color) transparent;
+}
+
+.on-leave-card {
+    border-color: rgba(0, 123, 255, 0.5);
+    border-left-width: 4px;
+}
+
+.on-leave-card::after {
+    border-color: transparent transparent var(--leave-color) transparent;
+}
+
+.status-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.feature-card {
+    background: var(--card-bg);
+    border: 1px solid var(--accent-color);
+    border-radius: 10px;
+    padding: 20px;
+    transition: all 0.3s ease;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.2);
+}
+
+/* Make clickable cards more interactive */
+a .feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0 25px rgba(102, 252, 241, 0.4);
+    border-color: var(--accent-color);
+    cursor: pointer;
+}
+
+a .feature-card:hover .text-accent,
+a .feature-card:hover .text-primary {
+    text-shadow: 0 0 10px rgba(102, 252, 241, 0.3);
+}
+
+.dashboard-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.text-accent {
+    color: var(--accent-color) !important;
+}
+
+.text-primary {
+    color: var(--text-primary) !important;
+}
+
+.text-success {
+    color: var(--success-color) !important;
+}
+
+.text-danger {
+    color: var(--danger-color) !important;
+}
+
+.custom-input,
+.custom-select {
+    background: var(--card-bg);
+    border: 1px solid var(--accent-color);
+    color: var(--text-primary);
+}
+
+.custom-input:focus,
+.custom-select:focus {
+    background: var(--card-bg);
+    border-color: var(--accent-color);
+    color: var(--text-primary);
+    box-shadow: 0 0 0 0.2rem rgba(102, 252, 241, 0.25);
+}
+
+.custom-select option {
+    background: var(--card-bg);
+    color: var(--text-primary);
+}
+
+.employee-info p {
+    margin-bottom: 0.5rem;
+}
+
+.employee-info i {
+    width: 20px;
+    text-align: center;
+}
+
+.badge {
+    padding: 0.5em 0.75em;
+    font-weight: 500;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.custom-dropdown {
+    background: var(--card-bg);
+    border: 1px solid var(--accent-color);
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.2);
+}
+
+.dropdown-item {
+    color: var(--text-primary);
+    padding: 0.5rem 1rem;
+}
+
+.dropdown-item:hover {
+    background: rgba(102, 252, 241, 0.1);
+    color: var(--accent-color);
+}
+
+.dropdown-item i {
+    width: 20px;
+    text-align: center;
+}
+
+.border-accent {
+    border-color: rgba(102, 252, 241, 0.2) !important;
+}
+
+.input-group-text {
+    background: var(--card-bg);
+    border: 1px solid var(--accent-color);
+    color: var(--accent-color);
+}
+
+.custom-alert {
+    background: rgba(102, 252, 241, 0.1);
+    border: 1px solid var(--accent-color);
+    color: var(--text-primary);
+}
+
+.alert-danger {
+    background: rgba(220, 53, 69, 0.2);
+    border: 1px solid rgba(220, 53, 69, 0.5);
+    color: var(--text-primary);
+}
+
+.custom-btn-primary {
+    background-color: var(--accent-color);
+    color: var(--primary-dark);
+    border: none;
+    font-weight: 500;
+    transition: all 0.3s ease;
+}
+
+.custom-btn-primary:hover {
+    background-color: rgba(102, 252, 241, 0.8);
+    color: var(--primary-dark);
+    transform: translateY(-2px);
+}
+
+.status-toggle-btn {
+    font-size: 0.85rem;
+    padding: 0.35rem 0.65rem;
+    border-radius: 5px;
+    text-decoration: none;
+    transition: all 0.3s ease;
+    color: var(--text-primary);
+}
+
+.activate-btn {
+    background-color: rgba(40, 167, 69, 0.2);
+    border: 1px solid rgba(40, 167, 69, 0.5);
+}
+
+.activate-btn:hover {
+    background-color: rgba(40, 167, 69, 0.4);
+    color: var(--accent-color);
+}
+
+.deactivate-btn {
+    background-color: rgba(220, 53, 69, 0.2);
+    border: 1px solid rgba(220, 53, 69, 0.5);
+}
+
+.deactivate-btn:hover {
+    background-color: rgba(220, 53, 69, 0.4);
+    color: var(--accent-color);
+}
+
+.content-wrapper {
+    padding: 2rem;
+}
+
+.dashboard-card {
+    border-radius: 10px;
+    background-color: var(--primary-dark);
+    border: 1px solid var(--accent-color);
+    transition: all 0.3s ease;
+    margin-bottom: 1rem;
+}
+
+.dashboard-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.2);
+}
+
+a:hover .dashboard-card {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 25px rgba(102, 252, 241, 0.3);
+}
+
+a:hover .text-accent {
+    text-shadow: 0 0 10px rgba(102, 252, 241, 0.5);
+}
+
+a:hover .text-primary {
+    text-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+}
+
+.active-filter {
+    transform: translateY(-3px);
+    border-width: 2px;
+    border-color: var(--accent-color);
+    box-shadow: 0 0 15px rgba(102, 252, 241, 0.4);
+}
+
+.active-filter .text-accent {
+    text-shadow: 0 0 8px rgba(102, 252, 241, 0.5);
+}
+
+.feature-card {
+    border-radius: 10px;
+    background-color: var(--primary-dark);
+    border: 1px solid var(--accent-color);
+    transition: all 0.3s ease;
+    margin-bottom: 1rem;
+}
+
+.status-strip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4px;
+    height: 100%;
+    border-radius: 10px 0 0 10px;
+    background-color: var(--danger-color);
+    transition: all 0.3s ease;
+}
+
+.status-strip.active {
+    background-color: var(--success-color);
+}
+
+.status-strip.active.on-leave {
+    background-color: var(--leave-color);
+}
+
+.status-strip.active.probation {
+    background-color: var(--warning-color);
+}
+
+.status-strip.active.permanent {
+    background-color: var(--success-color);
+}
+
+.status-strip i {
+    display: none;
+}
+
+.employee-card {
+    padding-left: 4px;
+    margin-left: 0;
+}
+
+.employee-card:hover .status-strip {
+    width: 6px;
+    box-shadow: 0 0 10px rgba(102, 252, 241, 0.3);
+}
+
+.status-text {
+    font-size: 0.85rem;
+    opacity: 0.8;
+}
+
+.status-text i {
+    margin-right: 4px;
+}
+
+/* Update card styles */
+.feature-card {
+    position: relative;
+    overflow: hidden;
+    padding-left: 0;
+    border-left: none;
+}
+
+.on-leave-card {
+    border-left: none;
+}
+
+.inactive-card .status-strip {
+    background-color: var(--danger-color);
+}
+</style>
+{% endblock %}

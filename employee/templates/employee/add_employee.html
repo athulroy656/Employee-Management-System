@@ -1,0 +1,302 @@
+{% extends 'employee/base.html' %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card feature-card">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0 text-accent">Add New Employee</h4>
+                        <a href="{% url 'view_employee_list' %}" class="btn custom-btn-primary">
+                            <i class="fas fa-arrow-left me-1"></i> Back to List
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert custom-alert alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    <form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+                        {% csrf_token %}
+                        <div class="row g-3">
+                            <!-- Personal Information -->
+                            <div class="col-12">
+                                <h5 class="section-title">Personal Information</h5>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="first_name" class="form-label text-accent">First Name*</label>
+                                <input type="text" class="form-control custom-input" id="first_name" name="first_name" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="last_name" class="form-label text-accent">Last Name*</label>
+                                <input type="text" class="form-control custom-input" id="last_name" name="last_name" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="email" class="form-label text-accent">Email Address*</label>
+                                <input type="email" class="form-control custom-input" id="email" name="email" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="phone_number" class="form-label text-accent">Phone Number</label>
+                                <input type="tel" class="form-control custom-input" id="phone_number" name="phone_number">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="dob" class="form-label text-accent">Date of Birth</label>
+                                <input type="date" class="form-control custom-input" id="dob" name="dob">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="gender" class="form-label text-accent">Gender</label>
+                                <select class="form-select custom-select" id="gender" name="gender">
+                                    <option value="">Choose...</option>
+                                    <option value="M">Male</option>
+                                    <option value="F">Female</option>
+                                    <option value="O">Other</option>
+                                </select>
+                            </div>
+
+                            <!-- Employment Information -->
+                            <div class="col-12 mt-4">
+                                <h5 class="section-title">Employment Information</h5>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="employee_id" class="form-label text-accent">Employee ID</label>
+                                <input type="text" class="form-control custom-input" id="employee_id" name="employee_id">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="department" class="form-label text-accent">Department*</label>
+                                <select class="form-select custom-select" id="department" name="department" required>
+                                    <option value="">Select Department</option>
+                                    {% for dept in departments %}
+                                    <option value="{{ dept.id }}">{{ dept.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="role" class="form-label text-accent">Role/Position*</label>
+                                <select class="form-select custom-select" id="role" name="role" required>
+                                    <option value="">Select Role</option>
+                                    {% for role in roles %}
+                                    <option value="{{ role.id }}">{{ role.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="job_title" class="form-label text-accent">Job Title*</label>
+                                <input type="text" class="form-control custom-input" id="job_title" name="job_title" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="profile_picture" class="form-label text-accent">Profile Picture</label>
+                                <input type="file" class="form-control custom-input" id="profile_picture" name="profile_picture" accept="image/*">
+                            </div>
+
+                            <!-- Address Information -->
+                            <div class="col-12 mt-4">
+                                <h5 class="section-title">Address Information</h5>
+                            </div>
+                            <div class="col-12">
+                                <label for="address" class="form-label text-accent">Address</label>
+                                <textarea class="form-control custom-input" id="address" name="address" rows="2"></textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="city" class="form-label text-accent">City</label>
+                                <input type="text" class="form-control custom-input" id="city" name="city">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="state" class="form-label text-accent">State</label>
+                                <input type="text" class="form-control custom-input" id="state" name="state">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="country" class="form-label text-accent">Country</label>
+                                <input type="text" class="form-control custom-input" id="country" name="country">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="zip_code" class="form-label text-accent">ZIP Code</label>
+                                <input type="text" class="form-control custom-input" id="zip_code" name="zip_code">
+                            </div>
+
+                            <!-- Emergency Contact -->
+                            <div class="col-12 mt-4">
+                                <h5 class="section-title">Emergency Contact</h5>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="emergency_contact_name" class="form-label text-accent">Contact Name</label>
+                                <input type="text" class="form-control custom-input" id="emergency_contact_name" name="emergency_contact_name">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="emergency_contact_phone" class="form-label text-accent">Contact Phone</label>
+                                <input type="tel" class="form-control custom-input" id="emergency_contact_phone" name="emergency_contact_phone">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="emergency_contact_relationship" class="form-label text-accent">Relationship</label>
+                                <input type="text" class="form-control custom-input" id="emergency_contact_relationship" name="emergency_contact_relationship">
+                            </div>
+
+                            <div class="col-12 mt-4">
+                                <button type="submit" class="btn custom-btn-primary">
+                                    <i class="fas fa-save me-1"></i> Add Employee
+                                </button>
+                                <button type="reset" class="btn custom-btn-secondary ms-2">
+                                    <i class="fas fa-undo me-1"></i> Reset Form
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+:root {
+    --primary-dark: #0B0C10;
+    --secondary-dark: #1F2833;
+    --accent-color: #66FCF1;
+    --text-primary: #C5C6C7;
+    --text-secondary: #45A29E;
+    --card-bg: rgba(31, 40, 51, 0.95);
+}
+
+.feature-card {
+    background: var(--card-bg);
+    border: 1px solid var(--accent-color);
+    border-radius: 10px;
+    padding: 20px;
+    transition: all 0.3s ease;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.2);
+}
+
+.section-title {
+    color: var(--accent-color);
+    font-weight: 600;
+    border-bottom: 2px solid var(--accent-color);
+    padding-bottom: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.custom-select,
+.custom-input {
+    background: var(--card-bg);
+    border: 1px solid var(--accent-color);
+    color: var(--text-primary);
+    transition: all 0.3s ease;
+}
+
+.custom-select:focus,
+.custom-input:focus {
+    background: var(--card-bg);
+    border-color: var(--accent-color);
+    color: var(--text-primary);
+    box-shadow: 0 0 0 0.2rem rgba(102, 252, 241, 0.25);
+}
+
+.custom-select option {
+    background: var(--card-bg);
+    color: var(--text-primary);
+}
+
+.custom-alert {
+    background: rgba(102, 252, 241, 0.1);
+    border: 1px solid var(--accent-color);
+    color: var(--text-primary);
+}
+
+.text-accent {
+    color: var(--accent-color) !important;
+}
+
+.custom-btn-primary {
+    background: transparent;
+    border: 2px solid var(--accent-color);
+    color: var(--accent-color);
+    transition: all 0.3s ease;
+}
+
+.custom-btn-primary:hover {
+    background: var(--accent-color);
+    color: var(--primary-dark);
+    transform: translateY(-3px);
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.4);
+}
+
+.custom-btn-secondary {
+    background: transparent;
+    border: 2px solid var(--text-secondary);
+    color: var(--text-secondary);
+    transition: all 0.3s ease;
+}
+
+.custom-btn-secondary:hover {
+    background: var(--text-secondary);
+    color: var(--primary-dark);
+    transform: translateY(-3px);
+    box-shadow: 0 0 20px rgba(69, 162, 158, 0.4);
+}
+
+.form-label {
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+}
+
+.invalid-feedback {
+    color: #ff6b6b;
+    font-size: 0.85rem;
+}
+
+/* Profile Picture Preview */
+.img-thumbnail {
+    background: var(--card-bg);
+    border: 1px solid var(--accent-color);
+    border-radius: 8px;
+    padding: 0.25rem;
+}
+</style>
+
+<script>
+// Form validation
+(function () {
+    'use strict'
+    var forms = document.querySelectorAll('.needs-validation')
+    Array.prototype.slice.call(forms).forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (!form.checkValidity()) {
+                event.preventDefault()
+                event.stopPropagation()
+            }
+            form.classList.add('was-validated')
+        }, false)
+    })
+})()
+
+// Preview profile picture
+document.getElementById('profile_picture').addEventListener('change', function(e) {
+    if (this.files && this.files[0]) {
+        var reader = new FileReader();
+        reader.onload = function(e) {
+            var preview = document.createElement('img');
+            preview.src = e.target.result;
+            preview.style.maxWidth = '200px';
+            preview.style.marginTop = '10px';
+            preview.className = 'img-thumbnail';
+            var container = document.getElementById('profile_picture').parentNode;
+            var existingPreview = container.querySelector('img');
+            if (existingPreview) {
+                container.removeChild(existingPreview);
+            }
+            container.appendChild(preview);
+        }
+        reader.readAsDataURL(this.files[0]);
+    }
+});
+</script>
+{% endblock %} 

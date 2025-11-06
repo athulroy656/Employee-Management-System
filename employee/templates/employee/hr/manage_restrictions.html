@@ -1,0 +1,615 @@
+{% extends 'employee/base.html' %}
+{% load static %}
+
+{% block content %}
+<style>
+    /* Improve text visibility */
+    .custom-table td {
+        color: #ffffff !important;
+    }
+    
+    .text-primary {
+        color: #66FCF1 !important;
+        font-weight: 600;
+        text-shadow: 0 0 5px rgba(102, 252, 241, 0.2);
+    }
+    
+    .text-accent {
+        color: #66FCF1 !important;
+        font-weight: 600;
+    }
+    
+    .table-warning td {
+        background-color: rgba(255, 193, 7, 0.2) !important;
+        color: #ffffff !important;
+    }
+    
+    /* Enhance table styles */
+    .custom-table, .table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+        background-color: #0F1923 !important; /* Much darker blue background */
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2), 0 0 15px rgba(102, 252, 241, 0.1);
+        border: 2px solid #66FCF1;
+    }
+    
+    .custom-table th {
+        background-color: #1a2236 !important;
+        color: #66FCF1 !important;
+        font-weight: 600;
+        padding: 12px 15px;
+        text-align: left;
+        border-bottom: 2px solid #66FCF1;
+    }
+    
+    .custom-table td {
+        padding: 10px 15px;
+        border-bottom: 1px solid rgba(102, 252, 241, 0.2);
+        color: #ffffff !important; /* White text for better visibility */
+        font-size: 1rem;
+        font-weight: 500;
+    }
+    
+    /* Match the dark system theme */
+    table td, table th {
+        color: #66FCF1 !important;
+    }
+    
+    /* Make employee names stand out */
+    td:nth-child(2) {
+        color: #66FCF1 !important;
+        font-weight: 600;
+        font-size: 1rem;
+        text-transform: capitalize;
+    }
+    
+    /* Make employee IDs stand out */
+    td:nth-child(3) {
+        color: #66FCF1 !important;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+    }
+    
+    /* Make department visible */
+    td:nth-child(4) {
+        color: #66FCF1 !important;
+        font-weight: 500;
+    }
+    
+    /* Make missed checkouts and status stand out */
+    td:nth-child(5), td:nth-child(6) {
+        color: #66FCF1 !important;
+        font-weight: 500;
+    }
+    
+    .custom-table tr, .table tr, tr {
+        background-color: #0F1923 !important;
+    }
+    
+    .custom-table tr:hover, .table tr:hover, tr:hover {
+        background-color: #1a2236 !important;
+    }
+    
+    /* Force ALL table cells to have dark background */
+    td, th {
+        background-color: #0F1923 !important;
+    }
+    
+    /* Force table-warning rows to have dark background */
+    .table-warning, tr.table-warning, tr.table-warning td {
+        background-color: #0F1923 !important;
+        color: #66FCF1 !important;
+    }
+    
+    /* Specific styling for the limit-reached table */
+    #limit-reached-table {
+        background-color: #1F2833 !important;
+        border: 1px solid #66FCF1;
+        box-shadow: 0 0 10px rgba(102, 252, 241, 0.2);
+    }
+    
+    #limit-reached-table thead th {
+        background-color: #1a2236 !important;
+        color: #66FCF1 !important;
+        font-weight: 600;
+        border-bottom: 2px solid #66FCF1;
+    }
+    
+    #limit-reached-table tbody tr {
+        background-color: #1F2833 !important;
+    }
+    
+    #limit-reached-table td {
+        color: #ffffff !important;
+    }
+    
+    #limit-reached-table .text-accent {
+        color: #66FCF1 !important;
+        font-weight: 600;
+    }
+    
+    #limit-reached-table tr:hover {
+        background-color: #2C3E50 !important;
+    }
+    
+    /* Specific styling for the restricted employees table */
+    #restricted-employees-table {
+        background-color: #0F1923 !important; /* Much darker background */
+        border: 2px solid #66FCF1;
+        box-shadow: 0 0 15px rgba(102, 252, 241, 0.3);
+    }
+    
+    #restricted-employees-table thead th {
+        background-color: #0a1017 !important; /* Even darker header */
+        color: #66FCF1 !important;
+        font-weight: 600;
+        border-bottom: 2px solid #66FCF1;
+        padding: 15px;
+        font-size: 1.1rem;
+    }
+    
+    #restricted-employees-table tbody tr {
+        background-color: #0F1923 !important;
+        border-bottom: 1px solid rgba(102, 252, 241, 0.3);
+    }
+    
+    #restricted-employees-table td {
+        color: #ffffff !important;
+        border-bottom: 1px solid rgba(102, 252, 241, 0.3);
+        padding: 12px 15px;
+        font-size: 1.05rem;
+    }
+    
+    #restricted-employees-table .text-accent {
+        color: #66FCF1 !important;
+        font-weight: 600;
+        text-shadow: 0 0 5px rgba(102, 252, 241, 0.3);
+    }
+    
+    #restricted-employees-table .text-primary {
+        color: #66FCF1 !important;
+        font-weight: 600;
+        text-shadow: 0 0 5px rgba(102, 252, 241, 0.3);
+    }
+    
+    #restricted-employees-table tr:hover {
+        background-color: #1a2236 !important;
+    }
+    
+    /* Improve badge visibility */
+    .badge, .bg-warning, .bg-danger, .bg-success, .bg-primary, .bg-info {
+        font-size: 0.85rem;
+        padding: 0.35rem 0.65rem;
+        font-weight: 600;
+        background-color: #0F1923 !important;
+        color: #66FCF1 !important;
+        border: 1px solid #66FCF1;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+    
+    .feature-card {
+        background-color: #0F1923;
+        border-radius: 10px;
+        padding: 1.5rem;
+        border: 1px solid #66FCF1;
+        box-shadow: 0 0 10px rgba(102, 252, 241, 0.2);
+    }
+    
+    /* Make sure small text is visible */
+    small.text-muted {
+        color: #66FCF1 !important;
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+    
+    /* Improve alert visibility */
+    .alert-warning {
+        background-color: #0F1923;
+        border-color: #ffc107;
+        color: #ffc107;
+        border-width: 1px;
+        box-shadow: 0 0 10px rgba(255, 193, 7, 0.2);
+    }
+    
+    .alert-info {
+        background-color: #0F1923;
+        border-color: #66FCF1;
+        color: #66FCF1;
+        border-width: 1px;
+        box-shadow: 0 0 10px rgba(102, 252, 241, 0.2);
+    }
+    
+    /* Form controls */
+    .form-check-input {
+        width: 18px;
+        height: 18px;
+        margin-top: 0.25rem;
+        border: 1px solid #66FCF1;
+        background-color: #0F1923;
+    }
+    
+    .form-check-input:checked {
+        background-color: #0F1923;
+        border-color: #66FCF1;
+        box-shadow: 0 0 5px rgba(102, 252, 241, 0.5);
+    }
+    
+    /* Button styles */
+    .custom-btn-primary {
+        background-color: #0F1923;
+        border: 1px solid #66FCF1;
+        color: #66FCF1;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        box-shadow: 0 0 8px rgba(102, 252, 241, 0.2);
+    }
+    
+    .custom-btn-primary:hover {
+        background-color: #0F1923;
+        border: 1px solid #66FCF1;
+        color: #66FCF1;
+        box-shadow: 0 0 12px rgba(102, 252, 241, 0.4);
+    }
+</style>
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <h2 class="mb-0 text-accent">Manage Employee Restrictions</h2>
+                <a href="{% url 'hr_dashboard' %}" class="btn custom-btn-primary">
+                    <i class="fas fa-arrow-left me-2"></i> Back to Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="feature-card">
+                <div class="alert alert-info mb-4">
+                    <i class="fas fa-info-circle me-2"></i> This page allows you to manage employee check-in/checkout restrictions and daily check-in limits. You can reset restrictions or check-in counts for specific employees by selecting them.
+                </div>
+
+                {% if has_any_limit_reached %}
+                <!-- Daily Check-in Limit Section -->
+                <div class="alert alert-warning mb-4">
+                    <div class="d-flex align-items-center mb-2">
+                        <i class="fas fa-exclamation-triangle me-2 fs-4"></i>
+                        <h5 class="mb-0">Employees Who Have Reached Daily Check-in Limit</h5>
+                    </div>
+                    <p>The following employees have used their maximum allowed check-ins (2) for today. You can reset their check-ins if needed.</p>
+                </div>
+                
+                <form method="post" action="{% url 'manage_restrictions' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="reset_checkins">
+                    
+                    <div class="table-responsive mb-4">
+                        <table class="table custom-table" id="limit-reached-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-accent" style="width: 50px;">
+                                        <input type="checkbox" id="masterCheckboxLimit" class="form-check-input">
+                                    </th>
+                                    <th class="text-accent">Employee</th>
+                                    <th class="text-accent">Employee ID</th>
+                                    <th class="text-accent">Department</th>
+                                    <th class="text-accent">Check-ins</th>
+                                    <th class="text-accent">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in employees_at_limit %}
+                                <tr class="table-warning">
+                                    <td>
+                                        <input type="checkbox" name="selected_employees" value="{{ item.employee.id }}" class="form-check-input limit-checkbox">
+                                    </td>
+                                    <td class="text-accent">{{ item.employee.get_full_name }}</td>
+                                    <td class="text-accent">{{ item.employee.employee_id }}</td>
+                                    <td class="text-accent">{{ item.employee.department.name|default:"Not Assigned" }}</td>
+                                    <td>
+                                        <span class="badge bg-warning text-dark">{{ item.check_ins_count }} of 2</span>
+                                        {% if item.currently_checked_in %}
+                                        <span class="badge bg-success ms-2"><i class="fas fa-clock"></i> Currently Checked In</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span style="display: inline-block; color: #00ffcc !important; font-size: 0.95rem; font-weight: 600; border: 2px solid #00ffcc; background-color: #0a1017 !important; padding: 0.35rem 0.65rem; border-radius: 4px; box-shadow: 0 0 8px rgba(0, 255, 204, 0.3);">Limit Reached</span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="d-flex justify-content-end mb-4">
+                        <button type="submit" class="btn custom-btn-primary">
+                            <i class="fas fa-redo-alt me-1"></i> Reset Selected Check-ins
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+                
+                {% if has_any_missed_checkouts %}
+                <form method="post" action="{% url 'manage_restrictions' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="reset_selected">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="text-accent mb-0">Select Employees to Reset</h5>
+                        <div class="btn-group">
+                            <button type="button" class="btn custom-btn-primary btn-sm" id="selectAll">
+                                <i class="fas fa-check-square me-1"></i> Select All
+                            </button>
+                            <button type="button" class="btn custom-btn-primary btn-sm" id="deselectAll">
+                                <i class="fas fa-square me-1"></i> Deselect All
+                            </button>
+                            <button type="submit" class="btn custom-btn-primary btn-sm">
+                                <i class="fas fa-unlock me-1"></i> Reset Selected
+                            </button>
+                        </div>
+                    </div>
+                {% else %}
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="text-accent mb-0">Employee Restrictions</h5>
+                    <form method="post" action="{% url 'manage_restrictions' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="set_test_data">
+                        <button type="submit" class="btn custom-btn-primary btn-sm">
+                            <i class="fas fa-database me-1"></i> Create Test Data
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
+
+                    {% if has_any_missed_checkouts %}
+                    <div class="table-responsive">
+                        <table class="table custom-table" id="restricted-employees-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-accent" style="width: 50px;">
+                                        <input type="checkbox" id="masterCheckbox" class="form-check-input">
+                                    </th>
+                                    <th class="text-accent">Employee</th>
+                                    <th class="text-accent">Employee ID</th>
+                                    <th class="text-accent">Department</th>
+                                    <th class="text-accent">Missed Checkouts</th>
+                                    <th class="text-accent">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if restricted_employees %}
+                                    {% for employee in restricted_employees %}
+                                    <tr>
+                                        <td>
+                                            <input type="checkbox" name="selected_employees" value="{{ employee.id }}" class="form-check-input employee-checkbox">
+                                        </td>
+                                        <td class="text-primary">{{ employee.get_full_name }}</td>
+                                        <td class="text-primary">{{ employee.employee_id }}</td>
+                                        <td class="text-primary">{{ employee.department.name|default:"Not Assigned" }}</td>
+                                        <td>
+                                            <span class="badge bg-danger">{{ employee.missed_checkouts }}</span>
+                                        </td>
+                                        <td>
+                                            <span style="display: inline-block; color: #00ffcc !important; font-size: 0.95rem; font-weight: 600; border: 2px solid #00ffcc; background-color: #0a1017 !important; padding: 0.35rem 0.65rem; border-radius: 4px; box-shadow: 0 0 8px rgba(0, 255, 204, 0.3);">Restricted</span>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                {% endif %}
+                                
+                                {% if employees_with_missed_checkouts %}
+                                    {% for employee in employees_with_missed_checkouts %}
+                                    <tr>
+                                        <td>
+                                            <input type="checkbox" name="selected_employees" value="{{ employee.id }}" class="form-check-input employee-checkbox">
+                                        </td>
+                                        <td class="text-primary">{{ employee.get_full_name }}</td>
+                                        <td class="text-primary">{{ employee.employee_id }}</td>
+                                        <td class="text-primary">{{ employee.department.name|default:"Not Assigned" }}</td>
+                                        <td>
+                                            <span class="badge bg-warning text-dark">{{ employee.missed_checkouts }}</span>
+                                        </td>
+                                        <td>
+                                            <span style="display: inline-block; color: #00ffcc !important; font-size: 0.95rem; font-weight: 600; border: 2px solid #00ffcc; background-color: #0a1017 !important; padding: 0.35rem 0.65rem; border-radius: 4px; box-shadow: 0 0 8px rgba(0, 255, 204, 0.3);">Warning</span>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                    </form>
+                    {% else %}
+                    <!-- Show all employees with their check-in counts -->
+                    <div class="table-responsive mt-4">
+                        <form method="post" action="{% url 'manage_restrictions' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="reset_checkins">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="text-accent mb-0">Employee Check-ins Today ({{ today|date:"F d, Y" }})</h5>
+                                <div class="btn-group">
+                                    <button type="button" class="btn custom-btn-primary btn-sm" id="selectAllCheckins">
+                                        <i class="fas fa-check-square me-1"></i> Select All
+                                    </button>
+                                    <button type="button" class="btn custom-btn-primary btn-sm" id="deselectAllCheckins">
+                                        <i class="fas fa-square me-1"></i> Deselect All
+                                    </button>
+                                    <button type="submit" class="btn custom-btn-primary btn-sm">
+                                        <i class="fas fa-redo-alt me-1"></i> Reset Selected Check-ins
+                                    </button>
+                                </div>
+                            </div>
+                            <table class="table custom-table">
+                                <thead>
+                                    <tr>
+                                        <th class="text-accent" style="width: 50px;">
+                                            <input type="checkbox" id="masterCheckboxCheckins" class="form-check-input">
+                                        </th>
+                                        <th class="text-accent">Employee</th>
+                                        <th class="text-accent">Employee ID</th>
+                                        <th class="text-accent">Department</th>
+                                        <th class="text-accent" style="color: #00ffcc !important; font-size: 1.1rem; text-shadow: 0 0 5px rgba(0, 255, 204, 0.3);">Check-ins Today</th>
+                                        <th class="text-accent" style="color: #00ffcc !important; font-size: 1.1rem; text-shadow: 0 0 5px rgba(0, 255, 204, 0.3);">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in employees_with_checkins %}
+                                    <tr>
+                                        <td>
+                                            <input type="checkbox" name="selected_employees" value="{{ item.employee.id }}" class="form-check-input checkin-checkbox">
+                                        </td>
+                                        <td class="text-accent">{{ item.employee.get_full_name }}</td>
+                                        <td class="text-accent">{{ item.employee.employee_id }}</td>
+                                        <td class="text-accent">{{ item.employee.department.name|default:"Not Assigned" }}</td>
+                                        <td>
+                                            <span class="badge" style="color: #00ffcc !important; font-size: 0.9rem; border: 2px solid #00ffcc; background-color: #0a1017 !important;">{{ item.check_ins_count }} of 2</span>
+                                            {% if item.currently_checked_in %}
+                                            <span class="badge ms-2" style="color: #00ffcc !important; font-size: 0.9rem; border: 2px solid #00ffcc; background-color: #0a1017 !important;"><i class="fas fa-clock"></i> Currently Checked In</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="badge" style="color: #00ffcc !important; font-size: 0.9rem; border: 2px solid #00ffcc; background-color: #0a1017 !important;">
+                                                {% if item.check_ins_count >= 2 %}Limit Reached{% elif item.check_ins_count > 0 %}Normal{% else %}No Check-ins{% endif %}
+                                            </span>
+                                            <small class="d-block mt-1" style="color: #00ffcc !important; font-weight: 500;">{{ item.check_ins_remaining }} check-ins remaining</small>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </form>
+                    </div>
+                    
+                    <!-- All Employees section has been removed as requested -->
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Restrictions checkboxes
+        const masterCheckbox = document.getElementById('masterCheckbox');
+        const employeeCheckboxes = document.querySelectorAll('.employee-checkbox');
+        const selectAllBtn = document.getElementById('selectAll');
+        const deselectAllBtn = document.getElementById('deselectAll');
+        
+        // Check-ins checkboxes
+        const masterCheckboxCheckins = document.getElementById('masterCheckboxCheckins');
+        const checkinCheckboxes = document.querySelectorAll('.checkin-checkbox');
+        const selectAllCheckinsBtn = document.getElementById('selectAllCheckins');
+        const deselectAllCheckinsBtn = document.getElementById('deselectAllCheckins');
+        
+        // Daily limit checkboxes
+        const masterCheckboxLimit = document.getElementById('masterCheckboxLimit');
+        const limitCheckboxes = document.querySelectorAll('.limit-checkbox');
+        
+        // Restrictions section functionality
+        if (masterCheckbox) {
+            // Master checkbox functionality
+            masterCheckbox.addEventListener('change', function() {
+                employeeCheckboxes.forEach(checkbox => {
+                    checkbox.checked = masterCheckbox.checked;
+                });
+            });
+            
+            // Select all button
+            if (selectAllBtn) {
+                selectAllBtn.addEventListener('click', function() {
+                    employeeCheckboxes.forEach(checkbox => {
+                        checkbox.checked = true;
+                    });
+                    masterCheckbox.checked = true;
+                });
+            }
+            
+            // Deselect all button
+            if (deselectAllBtn) {
+                deselectAllBtn.addEventListener('click', function() {
+                    employeeCheckboxes.forEach(checkbox => {
+                        checkbox.checked = false;
+                    });
+                    masterCheckbox.checked = false;
+                });
+            }
+            
+            // Update master checkbox when individual checkboxes change
+            employeeCheckboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    const allChecked = [...employeeCheckboxes].every(cb => cb.checked);
+                    const someChecked = [...employeeCheckboxes].some(cb => cb.checked);
+                    
+                    masterCheckbox.checked = allChecked;
+                    masterCheckbox.indeterminate = someChecked && !allChecked;
+                });
+            });
+        }
+        
+        // Check-ins section functionality
+        if (masterCheckboxCheckins) {
+            // Master checkbox functionality
+            masterCheckboxCheckins.addEventListener('change', function() {
+                checkinCheckboxes.forEach(checkbox => {
+                    checkbox.checked = masterCheckboxCheckins.checked;
+                });
+            });
+            
+            // Select all button
+            if (selectAllCheckinsBtn) {
+                selectAllCheckinsBtn.addEventListener('click', function() {
+                    checkinCheckboxes.forEach(checkbox => {
+                        checkbox.checked = true;
+                    });
+                    masterCheckboxCheckins.checked = true;
+                });
+            }
+            
+            // Deselect all button
+            if (deselectAllCheckinsBtn) {
+                deselectAllCheckinsBtn.addEventListener('click', function() {
+                    checkinCheckboxes.forEach(checkbox => {
+                        checkbox.checked = false;
+                    });
+                    masterCheckboxCheckins.checked = false;
+                });
+            }
+            
+            // Update master checkbox when individual checkboxes change
+            checkinCheckboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    const allChecked = [...checkinCheckboxes].every(cb => cb.checked);
+                    const someChecked = [...checkinCheckboxes].some(cb => cb.checked);
+                    
+                    masterCheckboxCheckins.checked = allChecked;
+                    masterCheckboxCheckins.indeterminate = someChecked && !allChecked;
+                });
+            });
+        }
+        
+        // Daily limit section functionality
+        if (masterCheckboxLimit) {
+            // Master checkbox functionality
+            masterCheckboxLimit.addEventListener('change', function() {
+                limitCheckboxes.forEach(checkbox => {
+                    checkbox.checked = masterCheckboxLimit.checked;
+                });
+            });
+            
+            // Update master checkbox when individual checkboxes change
+            limitCheckboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    const allChecked = [...limitCheckboxes].every(cb => cb.checked);
+                    const someChecked = [...limitCheckboxes].some(cb => cb.checked);
+                    
+                    masterCheckboxLimit.checked = allChecked;
+                    masterCheckboxLimit.indeterminate = someChecked && !allChecked;
+                });
+            });
+        }
+    });
+</script>
+{% endblock %}

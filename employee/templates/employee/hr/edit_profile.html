@@ -1,0 +1,158 @@
+{% extends 'employee/base.html' %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <h2 class="text-accent">Edit HR Profile</h2>
+                <a href="{% url 'hr_profile' %}" class="btn custom-btn-primary">
+                    <i class="fas fa-arrow-left"></i> Back to Profile
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card bg-dark border-0 shadow">
+                <div class="card-body">
+                    <h4 class="text-accent mb-4">Edit Your Information</h4>
+                    
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                    
+                    <form method="post" action="{% url 'edit_hr_profile' %}">
+                        {% csrf_token %}
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="first_name" class="form-label text-accent">First Name</label>
+                                    <input type="text" class="form-control bg-dark text-light border-secondary" id="first_name" name="first_name" value="{{ user.first_name }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="last_name" class="form-label text-accent">Last Name</label>
+                                    <input type="text" class="form-control bg-dark text-light border-secondary" id="last_name" name="last_name" value="{{ user.last_name }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="email" class="form-label text-accent">Email (Read Only)</label>
+                                    <input type="email" class="form-control bg-dark text-light border-secondary" id="email" value="{{ user.email }}" readonly disabled>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="phone_number" class="form-label text-accent">Phone Number</label>
+                                    <input type="tel" class="form-control bg-dark text-light border-secondary" id="phone_number" name="phone_number" value="{{ user.phone_number }}">
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-group">
+                                    <label for="address" class="form-label text-accent">Address</label>
+                                    <textarea class="form-control bg-dark text-light border-secondary" id="address" name="address" rows="3">{{ user.address }}</textarea>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="city" class="form-label text-accent">City</label>
+                                    <input type="text" class="form-control bg-dark text-light border-secondary" id="city" name="city" value="{{ user.city }}">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="state" class="form-label text-accent">State</label>
+                                    <input type="text" class="form-control bg-dark text-light border-secondary" id="state" name="state" value="{{ user.state }}">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="zip_code" class="form-label text-accent">Zip Code</label>
+                                    <input type="text" class="form-control bg-dark text-light border-secondary" id="zip_code" name="zip_code" value="{{ user.zip_code }}">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="country" class="form-label text-accent">Country</label>
+                                    <input type="text" class="form-control bg-dark text-light border-secondary" id="country" name="country" value="{{ user.country }}">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="department" class="form-label text-accent">Department</label>
+                                    <select class="form-select bg-dark text-light border-secondary" id="department" name="department">
+                                        <option value="" {% if not user.department %}selected{% endif %}>Select Department</option>
+                                        {% for department in departments %}
+                                            <option value="{{ department.id }}" {% if user.department.id == department.id %}selected{% endif %}>{{ department.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="job_title" class="form-label text-accent">Job Role</label>
+                                    <select class="form-select bg-dark text-light border-secondary" id="job_title" name="job_title">
+                                        <option value="" {% if not user.job_title %}selected{% endif %}>Select Job Role</option>
+                                        <option value="HR Manager" {% if user.job_title == "HR Manager" %}selected{% endif %}>HR Manager</option>
+                                        <option value="HR Director" {% if user.job_title == "HR Director" %}selected{% endif %}>HR Director</option>
+                                        <option value="HR Specialist" {% if user.job_title == "HR Specialist" %}selected{% endif %}>HR Specialist</option>
+                                        <option value="HR Coordinator" {% if user.job_title == "HR Coordinator" %}selected{% endif %}>HR Coordinator</option>
+                                        <option value="HR Assistant" {% if user.job_title == "HR Assistant" %}selected{% endif %}>HR Assistant</option>
+                                        {% for role in job_roles %}
+                                            <option value="{{ role }}" {% if user.job_title == role %}selected{% endif %}>{{ role }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-12 mt-4">
+                                <button type="submit" class="btn custom-btn-primary w-100 py-2">
+                                    <i class="fas fa-save"></i> Save Changes
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .form-control {
+        background-color: rgba(31, 40, 51, 0.7) !important;
+        border: 1px solid rgba(102, 252, 241, 0.3) !important;
+        color: var(--text-primary) !important;
+    }
+    
+    .form-control:focus {
+        background-color: rgba(31, 40, 51, 0.9) !important;
+        box-shadow: 0 0 0 0.25rem rgba(102, 252, 241, 0.25) !important;
+        border-color: var(--accent-color) !important;
+    }
+    
+    .form-label {
+        font-weight: 500;
+    }
+    
+    .custom-btn-primary {
+        background: linear-gradient(135deg, var(--secondary-dark), var(--primary-dark));
+        color: var(--accent-color);
+        border: 1px solid var(--accent-color);
+        transition: all 0.3s ease;
+    }
+    
+    .custom-btn-primary:hover {
+        background: linear-gradient(135deg, var(--primary-dark), var(--secondary-dark));
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(102, 252, 241, 0.2);
+    }
+</style>
+{% endblock %}

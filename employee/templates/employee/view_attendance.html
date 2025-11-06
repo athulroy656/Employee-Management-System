@@ -1,0 +1,211 @@
+{% extends 'employee/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header gradient-header">
+                    <h5 class="card-title mb-0">Attendance History - {{ current_month }}</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover custom-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Check In</th>
+                                    <th>Check Out</th>
+                                    <th>Duration</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for record in attendance_records %}
+                                <tr>
+                                    <td>{{ record.check_in|date:"M d, Y" }}</td>
+                                    <td class="text-accent">{{ record.check_in|time:"H:i" }}</td>
+                                    <td>
+                                        {% if record.check_out %}
+                                            <span class="text-accent">{{ record.check_out|time:"H:i" }}</span>
+                                        {% else %}
+                                            <span class="text-warning">Not checked out</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if record.check_out %}
+                                            <span class="duration-text">{{ record.check_out|timeuntil:record.check_in }}</span>
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if record.check_out %}
+                                            <span class="badge bg-success">Completed</span>
+                                        {% else %}
+                                            <span class="badge bg-warning">In Progress</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center">No attendance records found for this month.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+:root {
+    --primary-dark: #0B0C10;
+    --secondary-dark: #1F2833;
+    --accent-color: #66FCF1;
+    --text-primary: #FFFFFF;
+    --text-secondary: #66FCF1;
+    --card-bg: rgba(31, 40, 51, 0.95);
+    --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2), 0 2px 4px -1px rgba(0, 0, 0, 0.1);
+    --hover-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+}
+
+.gradient-header {
+    background: linear-gradient(135deg, #1a2236, #0B0C10) !important;
+    color: var(--accent-color) !important;
+    border-bottom: 2px solid var(--accent-color) !important;
+    border-radius: 0.5rem 0.5rem 0 0;
+    padding: 1rem;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.gradient-header .card-title {
+    font-weight: 700;
+    font-size: 1.2rem;
+    color: var(--accent-color) !important;
+    text-shadow: 0 0 10px rgba(102, 252, 241, 0.5);
+}
+
+.card {
+    background: var(--card-bg);
+    border: 2px solid var(--accent-color);
+    border-radius: 10px;
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.1);
+    transition: all 0.3s ease;
+    color: var(--text-primary);
+    overflow: hidden;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: var(--hover-shadow);
+}
+
+.card-body {
+    background-color: rgba(8, 9, 12, 0.85);
+    padding: 1.5rem;
+}
+
+/* Table styles */
+.table {
+    color: var(--text-primary) !important;
+    background: transparent;
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+}
+
+.table th {
+    background-color: rgba(0, 0, 0, 0.5) !important;
+    color: var(--accent-color) !important;
+    border-bottom: 2px solid var(--accent-color) !important;
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+}
+
+.table tbody tr {
+    background-color: rgba(8, 9, 12, 0.95) !important;
+    border-bottom: 1px solid rgba(102, 252, 241, 0.1) !important;
+}
+
+.table tbody tr:hover {
+    background-color: rgba(102, 252, 241, 0.15) !important;
+}
+
+.table td {
+    padding: 0.75rem 1rem;
+    border-color: rgba(102, 252, 241, 0.1) !important;
+    color: #ffffff !important;
+    background-color: rgba(8, 9, 12, 0.95) !important;
+}
+
+.custom-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+}
+
+.custom-table thead th:first-child {
+    border-top-left-radius: 8px;
+}
+
+.custom-table thead th:last-child {
+    border-top-right-radius: 8px;
+}
+
+.custom-table tbody tr:last-child td:first-child {
+    border-bottom-left-radius: 8px;
+}
+
+.custom-table tbody tr:last-child td:last-child {
+    border-bottom-right-radius: 8px;
+}
+
+/* Badge styles */
+.badge {
+    padding: 0.5rem 0.75rem !important;
+    font-weight: 600 !important;
+}
+
+.badge.bg-success {
+    background-color: rgba(25, 135, 84, 0.8) !important;
+    color: #ffffff !important;
+}
+
+.badge.bg-warning {
+    background-color: rgba(255, 193, 7, 0.8) !important;
+    color: #212529 !important;
+}
+
+/* Text styles */
+.text-accent {
+    color: var(--accent-color) !important;
+    font-weight: 600;
+}
+
+.text-warning {
+    color: #ffc107 !important;
+}
+
+.text-muted {
+    color: #a0a0a0 !important;
+}
+
+.duration-text {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+/* Empty state styling */
+.text-center {
+    padding: 1.5rem;
+    color: #a0a0a0;
+    font-style: italic;
+    background-color: rgba(8, 9, 12, 0.9);
+}
+</style>
+{% endblock %} 

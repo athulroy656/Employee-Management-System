@@ -1,0 +1,746 @@
+{% extends 'employee/base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block extra_css %}
+<style>
+    .btn-early-return {
+        background-color: #28a745;
+        color: white;
+        font-weight: bold;
+        border: none;
+        padding: 6px 12px;
+        margin-left: 5px;
+        display: inline-block;
+    }
+    .btn-early-return:hover {
+        background-color: #218838;
+        color: white;
+    }
+    .action-buttons {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row">
+        <!-- Leave Balance Summary -->
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header gradient-header">
+                    <h5 class="card-title mb-0">Leave Balances</h5>
+                </div>
+                <div class="card-body">
+                    {% for balance in leave_balances %}
+                    <div class="leave-balance-item mb-4">
+                        <h6 class="mb-2 text-primary">{{ balance.leave_type.name }} Leave</h6>
+                        <div class="progress custom-progress mb-2">
+                            <div class="progress-bar" role="progressbar" 
+                                data-width="{% widthratio balance.used_days balance.total_days 100 %}"
+                                aria-valuenow="{{ balance.used_days }}" 
+                                aria-valuemin="0" 
+                                aria-valuemax="{{ balance.total_days }}">
+                            </div>
+                        </div>
+                        <small class="text-info">
+                            Used: {{ balance.used_days }} / Available: {{ balance.total_days }}
+                            (Remaining: {{ balance.remaining_days }})
+                        </small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Leave Request Form -->
+        <div class="col-md-8 mb-4">
+            <div class="card">
+                <div class="card-header gradient-header">
+                    <h5 class="card-title mb-0">Request Leave</h5>
+                </div>
+                <div class="card-body">
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    <form method="post" class="needs-validation leave-form" novalidate>
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="apply">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="leave_type" class="form-label">Leave Type</label>
+                                <select class="form-select" id="leave_type" name="leave_type" required>
+                                    <option value="">Choose...</option>
+                                    {% for leave_type in leave_types %}
+                                    <option value="{{ leave_type.id }}">{{ leave_type.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="invalid-feedback">Please select a leave type.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="start_date" class="form-label">Start Date</label>
+                                <input type="date" class="form-control" id="start_date" name="start_date" required>
+                                <div class="invalid-feedback">Please select a start date.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="end_date" class="form-label">End Date</label>
+                                <input type="date" class="form-control" id="end_date" name="end_date" required>
+                                <div class="invalid-feedback">Please select an end date.</div>
+                            </div>
+                            <div class="col-12">
+                                <label for="reason" class="form-label">Reason</label>
+                                <textarea class="form-control" id="reason" name="reason" rows="3" minlength="10" maxlength="500" required></textarea>
+                                <div class="invalid-feedback">Please provide a detailed reason (at least 10 characters).</div>
+                                <small class="text-muted">Minimum 10 characters, maximum 500 characters.</small>
+                                <div class="invalid-feedback">Please provide a reason for your leave.</div>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-paper-plane"></i> Submit Request
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Leave History -->
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header gradient-header">
+                    <h5 class="card-title mb-0">Leave History</h5>
+                </div>
+                <div class="card-body">
+                    {% if leave_requests %}
+                        <div class="table-responsive">
+                            <table class="table table-hover custom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Leave Type</th>
+                                        <th>Start Date</th>
+                                        <th>End Date</th>
+                                        <th>Days</th>
+                                        <th>Reason</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for leave in leave_requests %}
+                                    <tr>
+                                        <td>{{ leave.leave_type.name }}</td>
+                                        <td>{{ leave.start_date|date:"M d, Y" }}</td>
+                                        <td>{{ leave.end_date|date:"M d, Y" }}</td>
+                                        <td>{{ leave.days_requested }}</td>
+                                        <td>
+                                            <div class="reason-container">
+                                                <span class="reason-text">{{ leave.reason|truncatechars:30 }}</span>
+                                                <button type="button" class="btn btn-sm btn-info view-reason-btn" data-bs-toggle="modal" data-bs-target="#reasonModal" data-reason="{{ leave.reason }}">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="badge {% if leave.status == 'Approved' %}bg-success
+                                                       {% elif leave.status == 'Rejected' %}bg-danger
+                                                       {% elif leave.status == 'Cancelled' %}bg-secondary
+                                                       {% elif leave.status == 'Early_Return_Rejected' %}bg-danger
+                                                       {% elif leave.status == 'Cancellation_Rejected' %}bg-danger
+                                                       {% elif leave.status == 'Early_Return' or leave.status == 'Early_Return_Pending' %}bg-info
+                                                       {% elif leave.status == 'Cancelled_Pending' %}bg-warning
+                                                       {% else %}bg-warning{% endif %}">
+                                                 {% if leave.status == 'Early_Return_Pending' %}Early Return Pending
+                                                 {% elif leave.status == 'Early_Return_Rejected' %}Early Return Rejected
+                                                 {% elif leave.status == 'Cancelled_Pending' %}Cancellation Pending
+                                                 {% elif leave.status == 'Cancellation_Rejected' %}Cancellation Rejected
+                                                 {% else %}{{ leave.status }}{% endif %}
+                                             </span>
+                                        </td>
+                                        <td>
+                                            <div class="action-buttons">
+                                                {% if leave.status == 'Pending' %}
+                                                <button type="button" class="btn btn-danger btn-sm cancel-btn" data-leave-id="{{ leave.id }}">
+                                                    <i class="fas fa-times"></i> Cancel
+                                                </button>
+                                                {% elif leave.status == 'Approved' %}
+                                                <button type="button" class="btn btn-danger btn-sm cancel-btn" data-leave-id="{{ leave.id }}">
+                                                    <i class="fas fa-times"></i> Cancel
+                                                </button>
+                                                
+                                                <button type="button" class="btn btn-primary btn-sm early-return-btn" data-leave-id="{{ leave.id }}" style="background-color: #ff9800; color: white; font-weight: bold; border: 2px solid #e65100; padding: 8px 15px; margin-left: 10px; display: inline-block; font-size: 14px;">
+                                                    <i class="fas fa-undo"></i> EARLY RETURN
+                                                </button>
+                                                {% elif leave.status == 'Rejected' or leave.status == 'Cancelled' or leave.status == 'Early_Return_Rejected' or leave.status == 'Cancellation_Rejected' or leave.status == 'Early_Return_Pending' or leave.status == 'Cancelled_Pending' %}
+                                                <span class="text-muted">No actions available</span>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="text-center text-muted my-4">No leave requests found.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Custom Modal Container -->
+<div id="customModalContainer" class="custom-modal-container">
+    <div id="customModalBackdrop" class="custom-modal-backdrop"></div>
+    
+    <!-- Cancel Leave Custom Modal -->
+    <div id="cancelLeaveModal" class="custom-modal">
+        <div class="custom-modal-content">
+            <div class="custom-modal-header">
+                <h5 class="custom-modal-title">Cancel Leave Request</h5>
+                <button type="button" class="custom-modal-close">×</button>
+            </div>
+            <form method="post" id="cancelLeaveForm">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="cancel">
+                <input type="hidden" name="leave_id" id="cancelLeaveId">
+                <div class="custom-modal-body">
+                    <div class="mb-3">
+                        <label for="cancellationReason" class="form-label">Reason for Cancellation</label>
+                        <textarea class="form-control" id="cancellationReason" name="cancellation_reason" rows="3" minlength="10" maxlength="500" required></textarea>
+                        <div class="invalid-feedback">Please provide a detailed reason for cancellation (at least 10 characters).</div>
+                        <small class="text-muted">Minimum 10 characters, maximum 500 characters.</small>
+                    </div>
+                </div>
+                <div class="custom-modal-footer">
+                    <button type="button" class="btn btn-secondary custom-modal-close-btn">Close</button>
+                    <button type="submit" class="btn btn-danger">Cancel Leave</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Early Return Custom Modal -->
+    <div id="earlyReturnModal" class="custom-modal">
+        <div class="custom-modal-content">
+            <div class="custom-modal-header">
+                <h5 class="custom-modal-title">Mark Early Return</h5>
+                <button type="button" class="custom-modal-close">×</button>
+            </div>
+            <form method="post" id="earlyReturnForm">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="early_return">
+                <input type="hidden" name="leave_id" id="earlyReturnLeaveId">
+                <div class="custom-modal-body">
+                    <div class="mb-3">
+                        <label for="returnDate" class="form-label">Actual Return Date</label>
+                        <input type="date" class="form-control" id="returnDate" name="return_date" required>
+                    </div>
+                </div>
+                <div class="custom-modal-footer">
+                    <button type="button" class="btn btn-secondary custom-modal-close-btn">Close</button>
+                    <button type="submit" class="btn btn-info">Submit Early Return</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Reason View Modal -->
+    <div id="reasonModal" class="custom-modal">
+        <div class="custom-modal-content">
+            <div class="custom-modal-header">
+                <h5 class="custom-modal-title">Leave Reason</h5>
+                <button type="button" class="custom-modal-close">×</button>
+            </div>
+            <div class="custom-modal-body">
+                <div class="reason-full-text" id="reasonFullText"></div>
+            </div>
+            <div class="custom-modal-footer">
+                <button type="button" class="btn btn-secondary custom-modal-close-btn">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize progress bars
+    document.querySelectorAll('.progress-bar').forEach(function(progressBar) {
+        const width = progressBar.getAttribute('data-width');
+        progressBar.style.width = width + '%';
+    });
+
+    // Remove any existing bootstrap modals and backdrops
+    document.querySelectorAll('.modal, .modal-backdrop').forEach(el => el.remove());
+    document.body.classList.remove('modal-open');
+    document.body.style.overflow = '';
+    document.body.style.paddingRight = '';
+
+    // Custom Modal Functions
+    function openModal(modalId) {
+        document.getElementById('customModalContainer').style.display = 'block';
+        document.getElementById('customModalBackdrop').style.display = 'block';
+        document.getElementById(modalId).style.display = 'block';
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeAllModals() {
+        document.querySelectorAll('.custom-modal').forEach(modal => {
+            modal.style.display = 'none';
+        });
+        document.getElementById('customModalContainer').style.display = 'none';
+        document.getElementById('customModalBackdrop').style.display = 'none';
+        document.body.style.overflow = '';
+    }
+
+    // Close modal when clicking close button or backdrop
+    document.querySelectorAll('.custom-modal-close, .custom-modal-close-btn').forEach(btn => {
+        btn.addEventListener('click', closeAllModals);
+    });
+
+    // Cancel Leave Button Click
+    document.querySelectorAll('.cancel-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const leaveId = this.getAttribute('data-leave-id');
+            document.getElementById('cancelLeaveId').value = leaveId;
+            openModal('cancelLeaveModal');
+        });
+    });
+    
+    // Early Return Button Click
+    document.querySelectorAll('.early-return-btn').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            const leaveId = this.getAttribute('data-leave-id');
+            document.getElementById('earlyReturnLeaveId').value = leaveId;
+            
+            // Find the leave data to set min/max dates
+            const row = this.closest('tr');
+            const startDate = row.querySelector('td:nth-child(2)').textContent;
+            const endDate = row.querySelector('td:nth-child(3)').textContent;
+            
+            const returnDateInput = document.getElementById('returnDate');
+            
+            // Get start date
+            const startParts = startDate.match(/([A-Za-z]+)\s+(\d+),\s+(\d+)/);
+            if (startParts) {
+                const month = new Date(Date.parse(startParts[1] + " 1, 2000")).getMonth() + 1;
+                const startFormatted = `${startParts[3]}-${month.toString().padStart(2, '0')}-${startParts[2].padStart(2, '0')}`;
+                returnDateInput.min = startFormatted;
+            }
+            
+            // Get end date
+            const endParts = endDate.match(/([A-Za-z]+)\s+(\d+),\s+(\d+)/);
+            if (endParts) {
+                const month = new Date(Date.parse(endParts[1] + " 1, 2000")).getMonth() + 1;
+                const endFormatted = `${endParts[3]}-${month.toString().padStart(2, '0')}-${endParts[2].padStart(2, '0')}`;
+                returnDateInput.max = endFormatted;
+            }
+            
+            openModal('earlyReturnModal');
+        });
+    });
+    
+    // View Reason Button Click
+    document.querySelectorAll('.view-reason-btn').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            const reason = this.getAttribute('data-reason');
+            document.getElementById('reasonFullText').textContent = reason;
+            openModal('reasonModal');
+        });
+    });
+
+    // Prevent modal close when clicking inside modal content
+    document.querySelectorAll('.custom-modal-content').forEach(content => {
+        content.addEventListener('click', function(e) {
+            e.stopPropagation();
+        });
+    });
+});
+</script>
+
+<style>
+:root {
+    --primary-dark: #0B0C10;
+    --secondary-dark: #1F2833;
+    --accent-color: #66FCF1;
+    --text-primary: #FFFFFF;
+    --text-secondary: #66FCF1;
+    --card-bg: rgba(31, 40, 51, 0.95);
+    --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2), 0 2px 4px -1px rgba(0, 0, 0, 0.1);
+    --hover-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+}
+
+.gradient-header {
+    background: linear-gradient(135deg, #1a2236, #0B0C10) !important;
+    color: var(--accent-color) !important;
+    border-bottom: 2px solid var(--accent-color) !important;
+    border-radius: 0.5rem 0.5rem 0 0;
+    padding: 1rem;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.gradient-header .card-title {
+    font-weight: 700;
+    font-size: 1.2rem;
+    color: var(--accent-color) !important;
+    text-shadow: 0 0 10px rgba(102, 252, 241, 0.5);
+}
+
+.card {
+    background: var(--card-bg);
+    border: 2px solid var(--accent-color);
+    border-radius: 10px;
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.1);
+    transition: all 0.3s ease;
+    color: var(--text-primary);
+    overflow: hidden;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: var(--hover-shadow);
+}
+
+.card-body {
+    background-color: rgba(8, 9, 12, 0.85);
+    padding: 1.5rem;
+}
+
+/* Table styles */
+.table {
+    color: var(--text-primary) !important;
+    background: transparent;
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+}
+
+.table th {
+    background-color: rgba(0, 0, 0, 0.5) !important;
+    color: var(--accent-color) !important;
+    border-bottom: 2px solid var(--accent-color) !important;
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+}
+
+.table tbody tr {
+    background-color: rgba(8, 9, 12, 0.95) !important;
+    border-bottom: 1px solid rgba(102, 252, 241, 0.1) !important;
+}
+
+.table tbody tr:hover {
+    background-color: rgba(102, 252, 241, 0.15) !important;
+}
+
+.table td {
+    padding: 0.75rem 1rem;
+    border-color: rgba(102, 252, 241, 0.1) !important;
+    color: #ffffff !important;
+    background-color: rgba(8, 9, 12, 0.95) !important;
+}
+
+/* Progress bar styles */
+.progress {
+    height: 10px;
+    background-color: rgba(0, 0, 0, 0.5) !important;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid rgba(102, 252, 241, 0.3) !important;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.progress-bar {
+    background: linear-gradient(90deg, rgba(102, 252, 241, 0.7), rgba(102, 252, 241, 1)) !important;
+    box-shadow: 0 0 8px rgba(102, 252, 241, 0.5) !important;
+}
+
+/* Form controls */
+.form-control, .form-select {
+    background-color: rgba(31, 40, 51, 0.8) !important;
+    border: 1px solid rgba(102, 252, 241, 0.2) !important;
+    color: var(--text-primary) !important;
+}
+
+.form-control:focus, .form-select:focus {
+    background-color: rgba(31, 40, 51, 0.9) !important;
+    border-color: var(--accent-color) !important;
+    box-shadow: 0 0 0 0.25rem rgba(102, 252, 241, 0.25) !important;
+    color: var(--text-primary) !important;
+}
+
+.form-label {
+    color: var(--accent-color) !important;
+    font-weight: 600;
+}
+
+/* Fix text color for specific elements */
+.text-primary {
+    color: var(--accent-color) !important;
+}
+
+.text-info {
+    color: #ffffff !important;
+}
+
+.text-muted {
+    color: #a0a0a0 !important;
+}
+
+.leave-balance-item h6 {
+    color: var(--accent-color) !important;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+/* Button styles */
+.btn-primary {
+    background: rgba(11, 12, 16, 0.8) !important;
+    border: 2px solid var(--accent-color) !important;
+    color: var(--accent-color) !important;
+    font-weight: 600 !important;
+    padding: 0.5rem 1rem !important;
+    box-shadow: 0 0 10px rgba(102, 252, 241, 0.3) !important;
+    text-shadow: 0 0 5px rgba(102, 252, 241, 0.5) !important;
+}
+
+.btn-primary:hover {
+    background: var(--accent-color) !important;
+    color: var(--primary-dark) !important;
+    transform: translateY(-3px) !important;
+    box-shadow: 0 5px 15px rgba(102, 252, 241, 0.5) !important;
+}
+
+.btn-danger {
+    background: rgba(220, 53, 69, 0.2) !important;
+    border: 2px solid #dc3545 !important;
+    color: #ff6b6b !important;
+    font-weight: 600 !important;
+}
+
+.btn-danger:hover {
+    background: rgba(220, 53, 69, 0.3) !important;
+    color: #ff8585 !important;
+    transform: translateY(-3px) !important;
+    box-shadow: 0 5px 15px rgba(220, 53, 69, 0.5) !important;
+}
+
+.btn-info {
+    background: rgba(13, 202, 240, 0.2) !important;
+    border: 2px solid #0dcaf0 !important;
+    color: #0dcaf0 !important;
+    font-weight: 600 !important;
+    z-index: 1;
+    position: relative;
+}
+
+.btn-info:hover {
+    background: rgba(13, 202, 240, 0.3) !important;
+    color: #31d2f2 !important;
+    transform: translateY(-3px) !important;
+    box-shadow: 0 5px 15px rgba(13, 202, 240, 0.5) !important;
+}
+
+.btn-secondary {
+    background: rgba(108, 117, 125, 0.2) !important;
+    border: 2px solid #6c757d !important;
+    color: #adb5bd !important;
+    font-weight: 600 !important;
+}
+
+.btn-secondary:hover {
+    background: rgba(108, 117, 125, 0.3) !important;
+    color: #ced4da !important;
+    transform: translateY(-3px) !important;
+    box-shadow: 0 5px 15px rgba(108, 117, 125, 0.5) !important;
+}
+
+/* Badge styles */
+.badge {
+    padding: 0.5rem 0.75rem !important;
+    font-weight: 600 !important;
+}
+
+.badge.bg-success {
+    background-color: rgba(25, 135, 84, 0.8) !important;
+    color: #ffffff !important;
+}
+
+.badge.bg-danger {
+    background-color: rgba(220, 53, 69, 0.8) !important;
+    color: #ffffff !important;
+}
+
+.badge.bg-warning {
+    background-color: rgba(255, 193, 7, 0.8) !important;
+    color: #212529 !important;
+}
+
+.badge.bg-info {
+    background-color: rgba(13, 202, 240, 0.8) !important;
+    color: #ffffff !important;
+}
+
+.badge.bg-secondary {
+    background-color: rgba(108, 117, 125, 0.8) !important;
+    color: #ffffff !important;
+}
+
+/* Custom Modal Styles */
+.custom-modal-container {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 9999;
+}
+
+.custom-modal-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.7);
+    z-index: 10000;
+}
+
+.custom-modal {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 10001;
+    width: 100%;
+    max-width: 500px;
+}
+
+.leave-balance-card {
+    background-color: #1a1a1a;
+    border-radius: 10px;
+    padding: 15px;
+    margin-bottom: 15px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.reason-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.reason-text {
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-block;
+}
+
+.view-reason-btn {
+    padding: 2px 8px;
+    font-size: 12px;
+    background-color: #17a2b8;
+    border: none;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.view-reason-btn:hover {
+    background-color: #138496;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.reason-full-text {
+    padding: 15px;
+    background-color: #2c3e50;
+    border-radius: 5px;
+    color: #ffffff;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.custom-modal-content {
+    background-color: #1F2833;
+    border: 2px solid #66FCF1;
+    border-radius: 10px;
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+}
+
+.custom-modal-header {
+    padding: 1rem;
+    border-bottom: 2px solid #66FCF1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.custom-modal-title {
+    color: #66FCF1;
+    margin: 0;
+    font-weight: 700;
+    text-shadow: 0 0 10px rgba(102, 252, 241, 0.3);
+}
+
+.custom-modal-close {
+    background: transparent;
+    border: none;
+    color: #66FCF1;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+}
+
+.custom-modal-close:hover {
+    color: #ffffff;
+}
+
+.custom-modal-body {
+    padding: 1.5rem;
+    background-color: rgba(8, 9, 12, 0.95);
+}
+
+.custom-modal-footer {
+    padding: 1rem;
+    border-top: 1px solid rgba(102, 252, 241, 0.2);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    background-color: rgba(8, 9, 12, 0.95);
+}
+
+/* Remove conflicting Bootstrap modal styles */
+.modal {
+    display: none !important;
+}
+
+.modal-backdrop {
+    display: none !important;
+}
+
+body {
+    padding-right: 0 !important;
+}
+</style>
+{% endblock %}

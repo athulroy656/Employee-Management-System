@@ -1,0 +1,112 @@
+{% extends 'employee/base.html' %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header gradient-header d-flex justify-content-between align-items-center">
+                    <h4 class="card-title mb-0">Message Details</h4>
+                    <a href="{% url 'contact_hr' %}" class="btn btn-sm btn-outline-light">
+                        <i class="fas fa-arrow-left"></i> Back to Messages
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if messages %}
+                    <div class="messages mb-4">
+                        {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <div class="message-details">
+                        <div class="mb-3">
+                            <h5 class="text-accent">Subject</h5>
+                            <p class="lead">{{ message.subject }}</p>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <h5 class="text-accent">Date</h5>
+                            <p>{{ message.created_at|date:"F d, Y H:i" }}</p>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <h5 class="text-accent">Status</h5>
+                            <p>
+                                <span class="badge {% if message.status == 'SENT' %}bg-info{% elif message.status == 'READ' %}bg-warning{% else %}bg-success{% endif %}">
+                                    {{ message.get_status_display }}
+                                </span>
+                            </p>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <h5 class="text-accent">Message</h5>
+                            <div class="message-content p-3 border rounded">
+                                {{ message.message|linebreaks }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+:root {
+    --primary-dark: #0B0C10;
+    --secondary-dark: #1F2833;
+    --accent-color: #66FCF1;
+    --text-primary: #FFFFFF;
+    --text-secondary: #66FCF1;
+    --card-bg: rgba(31, 40, 51, 0.95);
+    --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2), 0 2px 4px -1px rgba(0, 0, 0, 0.1);
+    --hover-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+}
+
+.card {
+    background: var(--card-bg);
+    border: none;
+    border-radius: 10px;
+    box-shadow: var(--card-shadow);
+    transition: all 0.3s ease;
+    color: var(--text-primary);
+}
+
+.card-header {
+    border-bottom: 1px solid rgba(102, 252, 241, 0.2);
+    background: transparent;
+}
+
+.gradient-header {
+    background: linear-gradient(to right, var(--secondary-dark), #2c3e50);
+    color: var(--text-primary);
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+}
+
+.text-accent {
+    color: var(--accent-color);
+}
+
+.message-content {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-color: rgba(102, 252, 241, 0.2) !important;
+    color: var(--text-primary);
+}
+
+.btn-outline-light {
+    border-color: var(--accent-color);
+    color: var(--accent-color);
+}
+
+.btn-outline-light:hover {
+    background-color: var(--accent-color);
+    color: var(--primary-dark);
+}
+</style>
+{% endblock %}

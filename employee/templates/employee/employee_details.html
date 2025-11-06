@@ -1,0 +1,637 @@
+{% extends 'employee/base.html' %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <h2 class="mb-0 text-accent">Employee Details</h2>
+                <div class="btn-group">
+                    <a href="{% url 'view_employee_list' %}" class="btn custom-btn-primary">
+                        <i class="fas fa-arrow-left"></i> Back to Employee List
+                    </a>
+                    <a href="{% url 'toggle_employee_status' employee.id %}" class="btn {% if employee.is_active %}custom-btn-danger{% else %}custom-btn-success{% endif %}">
+                        {% if employee.is_active %}
+                        <i class="fas fa-user-check"></i> Activate
+                        {% else %}
+                        <i class="fas fa-user-times"></i> Deactivate
+                        {% endif %}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if messages %}
+    <div class="row mb-4">
+        <div class="col-12">
+            {% for message in messages %}
+            <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}custom-alert{% endif %}">
+                <i class="fas fa-{% if message.tags == 'error' %}exclamation-triangle{% else %}info-circle{% endif %}"></i> {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="row">
+        <!-- Employee Profile Section -->
+        <div class="col-md-4 mb-4">
+            <div class="feature-card h-100">
+                <div class="text-center mb-4">
+                    {% if employee.profile_picture %}
+                    <img src="{{ employee.profile_picture.url }}" alt="{{ employee.first_name }}" class="rounded-circle profile-picture mb-3" style="width: 150px; height: 150px; object-fit: cover;">
+                    {% else %}
+                    <div class="profile-placeholder rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 150px; height: 150px; background: rgba(102, 252, 241, 0.2); color: var(--accent-color); font-size: 3rem; font-weight: bold;">
+                        {{ employee.first_name|slice:":1" }}{{ employee.last_name|slice:":1" }}
+                    </div>
+                    {% endif %}
+                    <h3 class="text-accent">{{ employee.first_name }} {{ employee.last_name }}</h3>
+                    <p class="mb-1 text-primary">
+                        <i class="fas fa-id-badge text-accent"></i> {{ employee.employee_id|default:"ID Not Set" }}
+                    </p>
+                    <p class="mb-1 text-primary">
+                        <i class="fas fa-briefcase text-accent"></i> {{ employee.job_title|default:"Position Not Set" }}
+                    </p>
+                    {% if employee.user %}
+                    <span class="badge {% if employee.user.is_active %}bg-success{% else %}bg-danger{% endif %} mt-2">
+                        {% if employee.user.is_active %}Active{% else %}Inactive{% endif %}
+                    </span>
+                    {% endif %}
+                </div>
+
+                <h5 class="border-top border-accent pt-3 mt-3 text-accent">Contact Information</h5>
+                <p class="mb-2 text-primary">
+                    <i class="fas fa-envelope text-accent"></i>
+                    <a href="mailto:{{ employee.email }}" class="text-primary">{{ employee.email }}</a>
+                </p>
+                {% if employee.phone_number %}
+                <p class="mb-2 text-primary">
+                    <i class="fas fa-phone text-accent"></i>
+                    <a href="tel:{{ employee.phone_number }}" class="text-primary">{{ employee.phone_number }}</a>
+                </p>
+                {% endif %}
+                {% if employee.address %}
+                <p class="mb-2 text-primary">
+                    <i class="fas fa-map-marker-alt text-accent"></i> {{ employee.address }}
+                    {% if employee.city %}, {{ employee.city }}{% endif %}
+                    {% if employee.state %}, {{ employee.state }}{% endif %}
+                    {% if employee.country %}, {{ employee.country }}{% endif %}
+                    {% if employee.zip_code %}, {{ employee.zip_code }}{% endif %}
+                </p>
+                {% endif %}
+
+                {% if employee.emergency_contact_name %}
+                <h5 class="border-top border-accent pt-3 mt-3 text-accent">Emergency Contact</h5>
+                <p class="mb-2 text-primary">
+                    <i class="fas fa-user text-accent"></i> {{ employee.emergency_contact_name }}
+                    {% if employee.emergency_contact_relationship %} ({{ employee.emergency_contact_relationship }}){% endif %}
+                </p>
+                {% if employee.emergency_contact_phone %}
+                <p class="mb-2 text-primary">
+                    <i class="fas fa-phone text-accent"></i>
+                    <a href="tel:{{ employee.emergency_contact_phone }}" class="text-primary">{{ employee.emergency_contact_phone }}</a>
+                </p>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Department Assignment & Details Section -->
+        <div class="col-md-8 mb-4">
+            <div class="feature-card mb-4">
+                <h5 class="text-accent mb-3">Department Assignment</h5>
+                <form method="post" action="{% url 'assign_department' employee.id %}">
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="department" class="form-label text-primary">Department</label>
+                            <select id="department" name="department" class="form-select custom-select" required>
+                                <option value="">-- Select Department --</option>
+                                {% for dept in departments %}
+                                <option value="{{ dept.id }}" {% if employee.department and employee.department.id == dept.id %}selected{% endif %}>
+                                    {{ dept.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="job_title" class="form-label text-primary">Job Title</label>
+                            <select id="job_title" name="job_title" class="form-select custom-select" required>
+                                <option value="">-- Select Job Title --</option>
+                                <!-- Common job titles -->
+                                <option value="Manager" {% if employee.job_title == "Manager" %}selected{% endif %}>Manager</option>
+                                <option value="Team Lead" {% if employee.job_title == "Team Lead" %}selected{% endif %}>Team Lead</option>
+                                <option value="Senior Developer" {% if employee.job_title == "Senior Developer" %}selected{% endif %}>Senior Developer</option>
+                                <option value="Developer" {% if employee.job_title == "Developer" %}selected{% endif %}>Developer</option>
+                                <option value="Junior Developer" {% if employee.job_title == "Junior Developer" %}selected{% endif %}>Junior Developer</option>
+                                <option value="UX Designer" {% if employee.job_title == "UX Designer" %}selected{% endif %}>UX Designer</option>
+                                <option value="UI Designer" {% if employee.job_title == "UI Designer" %}selected{% endif %}>UI Designer</option>
+                                <option value="QA Engineer" {% if employee.job_title == "QA Engineer" %}selected{% endif %}>QA Engineer</option>
+                                <option value="Product Manager" {% if employee.job_title == "Product Manager" %}selected{% endif %}>Product Manager</option>
+                                <option value="Project Manager" {% if employee.job_title == "Project Manager" %}selected{% endif %}>Project Manager</option>
+                                <option value="Business Analyst" {% if employee.job_title == "Business Analyst" %}selected{% endif %}>Business Analyst</option>
+                                <option value="Data Scientist" {% if employee.job_title == "Data Scientist" %}selected{% endif %}>Data Scientist</option>
+                                <option value="Data Analyst" {% if employee.job_title == "Data Analyst" %}selected{% endif %}>Data Analyst</option>
+                                <option value="DevOps Engineer" {% if employee.job_title == "DevOps Engineer" %}selected{% endif %}>DevOps Engineer</option>
+                                <option value="System Administrator" {% if employee.job_title == "System Administrator" %}selected{% endif %}>System Administrator</option>
+                                <option value="Network Engineer" {% if employee.job_title == "Network Engineer" %}selected{% endif %}>Network Engineer</option>
+                                <option value="Security Specialist" {% if employee.job_title == "Security Specialist" %}selected{% endif %}>Security Specialist</option>
+                                <option value="Content Writer" {% if employee.job_title == "Content Writer" %}selected{% endif %}>Content Writer</option>
+                                <option value="Marketing Specialist" {% if employee.job_title == "Marketing Specialist" %}selected{% endif %}>Marketing Specialist</option>
+                                <option value="Sales Representative" {% if employee.job_title == "Sales Representative" %}selected{% endif %}>Sales Representative</option>
+                                <option value="Customer Support" {% if employee.job_title == "Customer Support" %}selected{% endif %}>Customer Support</option>
+                                <option value="{{ employee.job_title }}" {% if employee.job_title and employee.job_title not in "Manager,Team Lead,Senior Developer,Developer,Junior Developer,UX Designer,UI Designer,QA Engineer,Product Manager,Project Manager,Business Analyst,Data Scientist,Data Analyst,DevOps Engineer,System Administrator,Network Engineer,Security Specialist,Content Writer,Marketing Specialist,Sales Representative,Customer Support" %}selected{% endif %}>{{ employee.job_title }}</option>
+                            </select>
+                        </div>
+                        <div class="col-12 mt-3">
+                            <button type="submit" class="btn custom-btn-primary">
+                                <i class="fas fa-save"></i> Update Department Assignment
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="feature-card mb-4">
+                <h5 class="text-accent mb-3">Employment Status</h5>
+                <div class="mb-3">
+                    <p class="text-primary mb-1">Current Status: 
+                        <span class="badge {% if employee.employment_status == 'ON_LEAVE' %}bg-warning{% elif employee.employment_status == 'PROBATION' %}bg-info{% else %}bg-success{% endif %} ms-2">
+                            {{ employee.get_employment_status_display|default:employee.employment_status }}
+                        </span>
+                    </p>
+                </div>
+                {% if employee.employment_status != 'ON_LEAVE' %}
+                <!-- New simplified form using the alternate endpoint -->
+                <form method="post" action="{% url 'update_employee_status_simple' employee.id %}">
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="status_field" class="form-label text-primary">Change Status</label>
+                            <select id="status_field" name="status" class="form-select custom-select" required>
+                                <option value="">-- Select Status --</option>
+                                <option value="PROBATION" {% if employee.employment_status == 'PROBATION' %}selected{% endif %}>On Probation</option>
+                                <option value="PERMANENT" {% if employee.employment_status == 'PERMANENT' %}selected{% endif %}>Permanent</option>
+                            </select>
+                            <small class="text-info d-block mt-1">
+                                <i class="fas fa-info-circle"></i> "On Leave" status is set automatically when leave is approved.
+                            </small>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <button type="submit" class="btn custom-btn-primary">
+                                <i class="fas fa-exchange-alt"></i> Update Status
+                            </button>
+                        </div>
+                    </div>
+                </form>
+                {% else %}
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle"></i> This employee is currently on approved leave. Status cannot be changed until they return.
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="feature-card">
+                <h5 class="text-accent mb-3">Employee Information</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-accent">Personal Details</h6>
+                        <ul class="list-group list-group-flush custom-list">
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Name:</span>
+                                <span class="text-primary">{{ employee.first_name }} {{ employee.last_name }}</span>
+                            </li>
+                            {% if employee.gender %}
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Gender:</span>
+                                <span class="text-primary">{{ employee.get_gender_display }}</span>
+                            </li>
+                            {% endif %}
+                            {% if employee.dob %}
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Date of Birth:</span>
+                                <span class="text-primary">{{ employee.dob|date:"d M, Y" }}</span>
+                            </li>
+                            {% endif %}
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Email:</span>
+                                <span class="text-primary">{{ employee.email }}</span>
+                            </li>
+                            {% if employee.phone_number %}
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Phone:</span>
+                                <span class="text-primary">{{ employee.phone_number }}</span>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-accent">Employment Details</h6>
+                        <ul class="list-group list-group-flush custom-list">
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Department:</span>
+                                <span class="text-primary">{{ employee.department.name|default:"Not Assigned" }}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Job Title:</span>
+                                <span class="text-primary">{{ employee.job_title|default:"Not Assigned" }}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Employment Status:</span>
+                                <span class="text-primary">
+                                    {% if employee.employment_status == 'NEW' %}
+                                    <span class="badge bg-info">New</span>
+                                    {% elif employee.employment_status == 'PROBATION' %}
+                                    <span class="badge bg-warning">On Probation</span>
+                                    {% elif employee.employment_status == 'PERMANENT' %}
+                                    <span class="badge bg-success">Permanent</span>
+                                    {% elif employee.employment_status == 'ON_LEAVE' %}
+                                    <span class="badge bg-primary">On Leave</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">{{ employee.get_employment_status_display }}</span>
+                                    {% endif %}
+                                </span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Account Status:</span>
+                                <span class="text-primary">
+                                    {% if employee.user and employee.user.is_active %}
+                                    <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">Inactive</span>
+                                    {% endif %}
+                                </span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Attendance Restriction:</span>
+                                <span class="text-primary">
+                                    {% if employee.is_restricted %}
+                                    <span class="badge bg-danger">Restricted</span>
+                                    <a href="{% url 'reset_employee_restriction' employee.id %}" class="btn btn-sm custom-btn-primary ms-2">
+                                        <i class="fas fa-undo"></i> Reset
+                                    </a>
+                                    {% else %}
+                                    <span class="badge bg-success">No Restrictions</span>
+                                    {% endif %}
+                                </span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Missed Checkouts:</span>
+                                <span class="text-primary">{{ employee.missed_checkouts }}</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs for Leave Requests and Attendance -->
+    <div class="row">
+        <div class="col-12 mb-4">
+            <div class="feature-card">
+                <ul class="nav nav-tabs custom-tabs" id="employeeTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="leave-tab" data-bs-toggle="tab" data-bs-target="#leave" type="button" role="tab" aria-controls="leave" aria-selected="true">
+                            <i class="fas fa-calendar-alt"></i> Leave Requests
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="attendance-tab" data-bs-toggle="tab" data-bs-target="#attendance" type="button" role="tab" aria-controls="attendance" aria-selected="false">
+                            <i class="fas fa-clock"></i> Attendance History
+                        </button>
+                    </li>
+                </ul>
+                <div class="tab-content pt-4" id="employeeTabsContent">
+                    <!-- Leave Requests Tab -->
+                    <div class="tab-pane fade show active" id="leave" role="tabpanel" aria-labelledby="leave-tab">
+                        <div class="table-responsive">
+                            <table class="table custom-table">
+                                <thead>
+                                    <tr>
+                                        <th class="text-accent">Leave Type</th>
+                                        <th class="text-accent">Start Date</th>
+                                        <th class="text-accent">End Date</th>
+                                        <th class="text-accent">Days</th>
+                                        <th class="text-accent">Status</th>
+                                        <th class="text-accent">Reason</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for leave in leave_requests %}
+                                    <tr>
+                                        <td class="text-primary">{{ leave.leave_type.name }}</td>
+                                        <td class="text-primary">{{ leave.start_date|date:"M d, Y" }}</td>
+                                        <td class="text-primary">{{ leave.end_date|date:"M d, Y" }}</td>
+                                        <td class="text-primary">{{ leave.days_requested }}</td>
+                                        <td>
+                                            <span class="badge {% if leave.status == 'Pending' %}bg-warning
+                                                            {% elif leave.status == 'Approved' %}bg-success
+                                                            {% elif leave.status == 'Rejected' %}bg-danger
+                                                            {% elif leave.status == 'Cancelled' %}bg-secondary
+                                                            {% elif leave.status == 'Cancelled_Pending' %}bg-info
+                                                            {% else %}bg-primary{% endif %}">
+                                                {{ leave.get_status_display }}
+                                            </span>
+                                        </td>
+                                        <td class="text-primary">{{ leave.reason|truncatechars:30 }}</td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="6" class="text-center text-primary">No leave requests found.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <!-- Attendance History Tab -->
+                    <div class="tab-pane fade" id="attendance" role="tabpanel" aria-labelledby="attendance-tab">
+                        <div class="table-responsive">
+                            <table class="table custom-table">
+                                <thead>
+                                    <tr>
+                                        <th class="text-accent">Date</th>
+                                        <th class="text-accent">Check In</th>
+                                        <th class="text-accent">Check Out</th>
+                                        <th class="text-accent">Duration</th>
+                                        <th class="text-accent">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for record in attendance_records %}
+                                    <tr>
+                                        <td class="text-primary">{{ record.check_in|date:"M d, Y" }}</td>
+                                        <td class="text-primary">{{ record.check_in|date:"h:i A" }}</td>
+                                        <td class="text-primary">
+                                            {% if record.check_out %}
+                                                {{ record.check_out|date:"h:i A" }}
+                                            {% else %}
+                                                <span class="badge bg-warning">Still Working</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-primary">
+                                            {% if record.check_out %}
+                                                {{ record.get_formatted_duration }}
+                                            {% else %}
+                                                --
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if record.auto_checkout %}
+                                                <span class="badge bg-warning">Auto Checkout</span>
+                                            {% elif record.check_out %}
+                                                <span class="badge bg-success">Complete</span>
+                                            {% else %}
+                                                <span class="badge bg-primary">In Progress</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="5" class="text-center text-primary">No attendance records found.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Base styles */
+    body {
+        background-color: #0B0C10;
+        color: #C5C6C7;
+    }
+    
+    .container-fluid {
+        padding: 20px;
+    }
+    
+    .feature-card {
+        background: rgba(26, 34, 54, 0.9);
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        border: 1px solid rgba(102, 252, 241, 0.1);
+        margin-bottom: 20px;
+    }
+    
+    /* Text and headings */
+    h2.text-accent, h3.text-accent, h4.text-accent, h5.text-accent, h6.text-accent {
+        color: #66FCF1;
+        font-weight: 600;
+    }
+    
+    .text-primary {
+        color: #C5C6C7 !important;
+    }
+    
+    .text-accent {
+        color: #66FCF1 !important;
+    }
+    
+    .border-accent {
+        border-color: #45A29E !important;
+    }
+    
+    /* Form elements */
+    input.form-control, select.form-select, .custom-select {
+        background-color: #1F2833;
+        border: 1px solid #45A29E;
+        color: #C5C6C7;
+        padding: 10px 15px;
+    }
+    
+    input.form-control:focus, select.form-select:focus, .custom-select:focus {
+        background-color: #1F2833;
+        border-color: #66FCF1;
+        box-shadow: 0 0 0 0.25rem rgba(102, 252, 241, 0.25);
+        color: #FFFFFF;
+    }
+    
+    /* Buttons */
+    .btn-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+    
+    .custom-btn-primary {
+        background-color: #45A29E;
+        border-color: #45A29E;
+        color: #FFFFFF;
+    }
+    
+    .custom-btn-primary:hover {
+        background-color: #66FCF1;
+        border-color: #66FCF1;
+        color: #0B0C10;
+    }
+    
+    .custom-btn-danger {
+        background-color: #E74C3C;
+        border-color: #E74C3C;
+        color: #FFFFFF;
+    }
+    
+    .custom-btn-success {
+        background-color: #2ECC71;
+        border-color: #2ECC71;
+        color: #FFFFFF;
+    }
+    
+    /* Table styling */
+    .table {
+        --bs-table-bg: #1F2833;
+        --bs-table-color: #C5C6C7;
+        --bs-table-striped-bg: #1a2236;
+        --bs-table-striped-color: #C5C6C7;
+        --bs-table-hover-bg: rgba(102, 252, 241, 0.1);
+        --bs-table-hover-color: #FFFFFF;
+        color: #C5C6C7;
+    }
+    
+    .custom-table {
+        background: rgba(31, 40, 51, 0.8);
+        border-radius: 8px;
+        overflow: hidden;
+        margin-top: 20px;
+    }
+    
+    .custom-table thead th {
+        background: linear-gradient(135deg, #1a2236, #0B0C10);
+        color: #66FCF1;
+        border-bottom: 2px solid #45A29E;
+        padding: 1rem;
+        font-weight: 600;
+    }
+    
+    .custom-table tbody tr {
+        border-bottom: 1px solid rgba(102, 252, 241, 0.1);
+    }
+    
+    .custom-table td {
+        padding: 1rem;
+        vertical-align: middle;
+        color: #C5C6C7;
+    }
+    
+    /* List groups */
+    .list-group-item {
+        background-color: #1F2833;
+        border-color: rgba(102, 252, 241, 0.1);
+        color: #C5C6C7;
+    }
+    
+    /* Tabs */
+    .custom-tabs .nav-link {
+        color: #C5C6C7;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 0;
+        border-bottom: 2px solid transparent;
+    }
+    
+    .custom-tabs .nav-link:hover {
+        color: var(--accent-color);
+    }
+    
+    .custom-tabs .nav-link.active {
+        color: var(--accent-color);
+        background: transparent;
+        border-bottom: 2px solid var(--accent-color);
+    }
+    
+    .custom-list .list-group-item {
+        background: transparent;
+        border-color: rgba(102, 252, 241, 0.1);
+        padding: 10px 15px;
+    }
+    
+    .feature-card {
+        background: var(--card-bg);
+        border: 1px solid var(--accent-color);
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+    }
+    
+    .custom-select, .custom-input {
+        background-color: rgba(31, 40, 51, 0.8);
+        border: 1px solid rgba(102, 252, 241, 0.2);
+        color: var(--text-primary);
+    }
+    
+    .custom-select:focus, .custom-input:focus {
+        background-color: rgba(31, 40, 51, 0.9);
+        border-color: var(--accent-color);
+        box-shadow: 0 0 0 0.25rem rgba(102, 252, 241, 0.25);
+        color: var(--text-primary);
+    }
+    
+    .custom-table {
+        color: var(--text-primary);
+    }
+    
+    .custom-table thead th {
+        background-color: rgba(102, 252, 241, 0.1);
+        border-color: rgba(102, 252, 241, 0.2);
+    }
+    
+    .custom-table tbody tr:hover {
+        background-color: rgba(102, 252, 241, 0.05);
+    }
+    
+    .custom-btn-primary {
+        background-color: rgba(102, 252, 241, 0.2);
+        border-color: var(--accent-color);
+        color: var(--accent-color);
+    }
+    
+    .custom-btn-primary:hover {
+        background-color: rgba(102, 252, 241, 0.3);
+        border-color: var(--accent-color);
+        color: var(--accent-color);
+    }
+    
+    .custom-alert {
+        background-color: rgba(102, 252, 241, 0.1);
+        border-color: var(--accent-color);
+        color: var(--text-primary);
+    }
+    
+    .tab-content {
+        background-color: var(--card-bg);
+        border-radius: 0 0 10px 10px;
+        color: var(--text-primary);
+    }
+    
+    .tab-pane {
+        background-color: transparent;
+    }
+    
+    /* Override any bootstrap white backgrounds */
+    .table {
+        background-color: transparent !important;
+    }
+    
+    .table td, .table th {
+        background-color: rgba(31, 40, 51, 0.6) !important;
+        color: var(--text-primary) !important;
+        border-color: rgba(102, 252, 241, 0.1) !important;
+    }
+    
+    /* Override any bootstrap white backgrounds for panels */
+    .tab-content, .tab-pane {
+        background-color: rgba(31, 40, 51, 0.8) !important;
+    }
+</style>
+{% endblock %} 

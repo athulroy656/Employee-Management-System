@@ -1,0 +1,494 @@
+{% extends 'employee/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="feature-card">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h4 class="text-accent mb-0">Employee Management</h4>
+                    <a href="{% url 'add_employee' %}" class="btn custom-btn-primary">
+                        <i class="fas fa-user-plus"></i> Add New Employee
+                    </a>
+                </div>
+
+                <!-- Search and Filter Section -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="search-box">
+                            <input type="text" id="searchInput" class="form-control" placeholder="Search employees...">
+                            <i class="fas fa-search search-icon"></i>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <select id="departmentFilter" class="form-select">
+                            <option value="">All Departments</option>
+                            {% for dept in departments %}
+                            <option value="{{ dept.id }}">{{ dept.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select id="statusFilter" class="form-select">
+                            <option value="">All Status</option>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button id="applyFilters" class="btn custom-btn-primary w-100">
+                            <i class="fas fa-filter"></i> Apply
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Employee List Table -->
+                <div class="table-responsive">
+                    <table class="table custom-table">
+                        <thead>
+                            <tr>
+                                <th>Employee</th>
+                                <th>Department</th>
+                                <th>Email</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for employee in employees %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        {% if employee.profile_picture %}
+                                        <img src="{{ employee.profile_picture.url }}" alt="Profile" class="rounded-circle me-2" style="width: 40px; height: 40px; object-fit: cover;">
+                                        {% else %}
+                                        <div class="profile-placeholder rounded-circle me-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; background: rgba(102, 252, 241, 0.2); color: var(--accent-color);">
+                                            {{ employee.first_name|slice:":1" }}{{ employee.last_name|slice:":1" }}
+                                        </div>
+                                        {% endif %}
+                                        <div>
+                                            <h6 class="mb-0">{{ employee.first_name }} {{ employee.last_name }}</h6>
+                                            <small class="text-muted">ID: {{ employee.id }}</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>{{ employee.department.name|default:"Not Assigned" }}</td>
+                                <td>{{ employee.email }}</td>
+                                <td>
+                                    <span class="badge {% if employee.is_active %}bg-success{% else %}bg-danger{% endif %}">
+                                        {% if employee.is_active %}Active{% else %}Inactive{% endif %}
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="btn-group">
+                                        <a href="{% url 'view_employee_details' employee.id %}" class="btn btn-sm btn-info" data-bs-toggle="tooltip" title="View Employee Details">
+                                            <i class="fas fa-id-card"></i> <span class="btn-text">View</span>
+                                        </a>
+                                        <button class="btn btn-sm custom-btn-primary assignment-btn" data-employee-id="{{ employee.id }}" data-employee-name="{{ employee.first_name }} {{ employee.last_name }}" data-department-id="{{ employee.department.id|default:"" }}" data-job-title="{{ employee.job_title|default:"Not Assigned" }}" data-bs-toggle="tooltip" title="Assign Department & Job Title">
+                                            <i class="fas fa-user-tag"></i> <span class="btn-text">Assign</span>
+                                        </button>
+                                        <form method="post" action="{% url 'toggle_employee_status' employee.id %}" style="display: inline;">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm {% if employee.is_active %}custom-btn-danger{% else %}custom-btn-success{% endif %}" data-bs-toggle="tooltip" title="{% if employee.is_active %}Deactivate Employee{% else %}Activate Employee{% endif %}">
+                                                <i class="fas {% if employee.is_active %}fa-user-times{% else %}fa-user-check{% endif %}"></i> <span class="btn-text">{% if employee.is_active %}Deactivate{% else %}Activate{% endif %}</span>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Assignment Modal -->
+<div class="modal fade" id="assignmentModal" tabindex="-1" aria-labelledby="assignmentModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="assignmentModalLabel">Assign Department & Role</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="assignmentForm">
+                    {% csrf_token %}
+                    <input type="hidden" id="employeeId" name="employee_id">
+                    <div class="mb-3">
+                        <label for="employeeName" class="form-label">Employee</label>
+                        <input type="text" class="form-control" id="employeeName" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label for="departmentSelect" class="form-label">Department</label>
+                        <select class="form-select" id="departmentSelect" name="department" required>
+                            <option value="">Choose...</option>
+                            {% for dept in departments %}
+                            <option value="{{ dept.id }}">{{ dept.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="jobTitleSelect" class="form-label">Job Title</label>
+                        <select class="form-select" id="jobTitleSelect" name="job_title" required>
+                            <option value="">Choose...</option>
+                            <option value="Software Engineer">Software Engineer</option>
+                            <option value="Project Manager">Project Manager</option>
+                            <option value="Business Analyst">Business Analyst</option>
+                            <option value="UI/UX Designer">UI/UX Designer</option>
+                            <option value="Quality Assurance">Quality Assurance</option>
+                            <option value="DevOps Engineer">DevOps Engineer</option>
+                            <option value="Data Scientist">Data Scientist</option>
+                            <option value="Product Manager">Product Manager</option>
+                            <option value="Team Lead">Team Lead</option>
+                            <option value="Technical Writer">Technical Writer</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="submitAssignment()">Save changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Base styles */
+body {
+    background-color: #0B0C10;
+    color: #C5C6C7;
+}
+
+.container-fluid {
+    padding: 20px;
+}
+
+.feature-card {
+    background: rgba(26, 34, 54, 0.9);
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(102, 252, 241, 0.1);
+}
+
+/* Text and headings */
+h4.text-accent {
+    color: #66FCF1;
+    font-weight: 600;
+    margin-bottom: 20px;
+}
+
+/* Search and filters */
+.search-box {
+    position: relative;
+}
+
+.search-icon {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #66FCF1;
+}
+
+input.form-control, select.form-select {
+    background-color: #1F2833;
+    border: 1px solid #45A29E;
+    color: #C5C6C7;
+    padding: 10px 15px;
+}
+
+input.form-control:focus, select.form-select:focus {
+    background-color: #1F2833;
+    border-color: #66FCF1;
+    box-shadow: 0 0 0 0.25rem rgba(102, 252, 241, 0.25);
+    color: #FFFFFF;
+}
+
+/* Table styling */
+.custom-table {
+    background: rgba(31, 40, 51, 0.8);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-top: 20px;
+    color: #C5C6C7;
+}
+
+.table {
+    --bs-table-bg: #1F2833;
+    --bs-table-color: #C5C6C7;
+    --bs-table-striped-bg: #1a2236;
+    --bs-table-striped-color: #C5C6C7;
+    --bs-table-hover-bg: rgba(102, 252, 241, 0.1);
+    --bs-table-hover-color: #FFFFFF;
+    color: #C5C6C7;
+}
+
+.custom-table thead th {
+    background: linear-gradient(135deg, #1a2236, #0B0C10);
+    color: #66FCF1;
+    border-bottom: 2px solid #45A29E;
+    padding: 1rem;
+    font-weight: 600;
+}
+
+.custom-table tbody tr {
+    border-bottom: 1px solid rgba(102, 252, 241, 0.1);
+}
+
+.custom-table tbody tr:hover {
+    background: rgba(102, 252, 241, 0.05);
+}
+
+.custom-table td {
+    padding: 1rem;
+    vertical-align: middle;
+    color: #C5C6C7;
+}
+
+/* Buttons */
+.btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.btn-group .btn {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 5px;
+    transition: all 0.3s ease;
+}
+
+.custom-btn-primary {
+    background-color: #45A29E;
+    border-color: #45A29E;
+    color: #FFFFFF;
+}
+
+.custom-btn-primary:hover {
+    background-color: #66FCF1;
+    border-color: #66FCF1;
+    color: #0B0C10;
+}
+
+.custom-btn-danger {
+    background-color: #E74C3C;
+    border-color: #E74C3C;
+    color: #FFFFFF;
+}
+
+.custom-btn-success {
+    background-color: #2ECC71;
+    border-color: #2ECC71;
+    color: #FFFFFF;
+}
+
+.badge {
+    padding: 0.5em 1em;
+    font-weight: 500;
+    font-size: 0.85rem;
+    border-radius: 30px;
+}
+
+.bg-success {
+    background-color: #2ECC71 !important;
+}
+
+.bg-danger {
+    background-color: #E74C3C !important;
+}
+
+/* Modal styling */
+.modal-content {
+    background-color: #1F2833;
+    border: 1px solid #45A29E;
+    color: #C5C6C7;
+}
+
+.modal-header {
+    border-bottom: 1px solid #45A29E;
+    background: linear-gradient(135deg, #1a2236, #0B0C10);
+}
+
+.modal-footer {
+    border-top: 1px solid #45A29E;
+}
+
+.modal-title {
+    color: #66FCF1;
+}
+
+.btn-close {
+    filter: invert(1) brightness(200%);
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .btn-text {
+        display: none;
+    }
+    
+    .btn-group .btn {
+        padding: 6px 8px;
+    }
+}
+
+@media (min-width: 769px) {
+    .btn-text {
+        display: inline;
+    }
+}
+
+.bg-success {
+    background: rgba(25, 135, 84, 0.9) !important;
+}
+
+.bg-danger {
+    background: rgba(220, 53, 69, 0.9) !important;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchInput');
+    const departmentFilter = document.getElementById('departmentFilter');
+    const statusFilter = document.getElementById('statusFilter');
+    const applyFiltersBtn = document.getElementById('applyFilters');
+
+    function applyFilters() {
+        const searchQuery = searchInput.value;
+        const department = departmentFilter.value;
+        const status = statusFilter.value;
+
+        window.location.href = `{% url 'view_employee_list' %}?search=${searchQuery}&department=${department}&status=${status}`;
+    }
+
+    applyFiltersBtn.addEventListener('click', applyFilters);
+
+    // Enable enter key in search box
+    searchInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            applyFilters();
+        }
+    });
+});
+
+function openAssignmentModal(employeeId, employeeName, departmentId, jobTitle) {
+    document.getElementById('employeeId').value = employeeId;
+    document.getElementById('employeeName').value = employeeName;
+    document.getElementById('departmentSelect').value = departmentId || '';
+    document.getElementById('jobTitleSelect').value = jobTitle || '';
+    
+    const modal = new bootstrap.Modal(document.getElementById('assignmentModal'));
+    modal.show();
+}
+
+function submitAssignment() {
+    const form = document.getElementById('assignmentForm');
+    const formData = new FormData(form);
+    
+    // Add CSRF token to form data if not already present
+    if (!formData.has('csrfmiddlewaretoken')) {
+        formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+    }
+    
+    fetch('{% url "assign_department" 0 %}'.replace('0', document.getElementById('employeeId').value), {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while updating employee assignment');
+    });
+}
+
+function toggleEmployeeStatus(employeeId) {
+    console.log('Toggling status for employee ID:', employeeId);
+    
+    // Create FormData to include CSRF token
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+    
+    const url = `{% url 'toggle_employee_status' 0 %}`.replace('0', employeeId);
+    console.log('Request URL:', url);
+    
+    fetch(url, {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => {
+        console.log('Response status:', response.status);
+        return response.text().then(text => {
+            try {
+                return JSON.parse(text);
+            } catch (e) {
+                console.error('Error parsing JSON:', e);
+                console.log('Raw response:', text);
+                throw new Error('Invalid JSON response');
+            }
+        });
+    })
+    .then(data => {
+        console.log('Response data:', data);
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while updating employee status');
+    });
+}
+
+// Initialize Bootstrap components
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize all Bootstrap tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    });
+    
+    // Handle assignment buttons with data attributes
+    document.querySelectorAll('.assignment-btn').forEach(function(button) {
+        button.addEventListener('click', function() {
+            const employeeId = this.getAttribute('data-employee-id');
+            const employeeName = this.getAttribute('data-employee-name');
+            const departmentId = this.getAttribute('data-department-id');
+            const jobTitle = this.getAttribute('data-job-title');
+            openAssignmentModal(employeeId, employeeName, departmentId, jobTitle);
+        });
+    });
+    
+    // Handle toggle status buttons with data attributes
+    document.querySelectorAll('.toggle-status-btn').forEach(function(button) {
+        button.addEventListener('click', function() {
+            const employeeId = this.getAttribute('data-employee-id');
+            toggleEmployeeStatus(employeeId);
+        });
+    });
+});
+</script>
+
+<!-- Include Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+{% endblock %}

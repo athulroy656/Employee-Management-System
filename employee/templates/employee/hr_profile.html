@@ -1,0 +1,208 @@
+{% extends 'employee/base.html' %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12 mb-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <h2 class="mb-0 text-accent">HR Profile</h2>
+                <a href="{% url 'edit_hr_profile' %}" class="btn custom-btn-primary">
+                    <i class="fas fa-edit"></i> Edit Profile
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% if messages %}
+    <div class="row mb-4">
+        <div class="col-12">
+            {% for message in messages %}
+            <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}custom-alert{% endif %}">
+                <i class="fas fa-{% if message.tags == 'error' %}exclamation-triangle{% else %}info-circle{% endif %}"></i> {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="row">
+        <!-- HR Profile Section -->
+        <div class="col-lg-4 col-md-6 mb-4">
+            <div class="feature-card h-100">
+                <div class="text-center mb-4">
+                    {% if hr_user.profile_picture %}
+                    <img src="{{ hr_user.profile_picture.url }}" alt="{{ hr_user.first_name }}" class="rounded-circle profile-picture mb-3" style="width: 150px; height: 150px; object-fit: cover;">
+                    {% else %}
+                    <div class="profile-placeholder rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 150px; height: 150px; background: rgba(102, 252, 241, 0.2); color: var(--accent-color); font-size: 3rem; font-weight: bold;">
+                        {{ hr_user.first_name|slice:":1" }}{{ hr_user.last_name|slice:":1" }}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Profile Picture Upload -->
+                    <form id="profile-picture-form" enctype="multipart/form-data" class="mb-3">
+                        {% csrf_token %}
+                        <label for="profile-picture-input" class="btn btn-sm custom-btn-primary">
+                            <i class="fas fa-camera"></i> Change Photo
+                        </label>
+                        <input type="file" id="profile-picture-input" name="profile_picture" accept="image/*" style="display: none;">
+                    </form>
+                    
+                    <h3 class="text-accent">{{ hr_user.first_name }} {{ hr_user.last_name }}</h3>
+                    <p class="mb-1 text-primary">
+                        <i class="fas fa-id-badge text-accent"></i> HR Administrator
+                    </p>
+                    {% if hr_user.department %}
+                    <p class="mb-1 text-primary">
+                        <i class="fas fa-building text-accent"></i> {{ hr_user.department }}
+                    </p>
+                    {% endif %}
+                </div>
+
+                <h5 class="border-top border-accent pt-3 mt-3 text-accent">Contact Information</h5>
+                <p class="mb-2 text-primary">
+                    <i class="fas fa-envelope text-accent"></i>
+                    <a href="mailto:{{ hr_user.email }}" class="text-primary">{{ hr_user.email }}</a>
+                </p>
+                {% if hr_user.phone %}
+                <p class="mb-2 text-primary">
+                    <i class="fas fa-phone text-accent"></i>
+                    <a href="tel:{{ hr_user.phone }}" class="text-primary">{{ hr_user.phone }}</a>
+                </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- HR Details Section -->
+        <div class="col-lg-8 col-md-6 mb-4">
+            <div class="feature-card h-100">
+                <h5 class="text-accent mb-3">Profile Details</h5>
+                <div class="row">
+                    <div class="col-md-6 mb-4">
+                        <h6 class="text-accent">Personal Information</h6>
+                        <ul class="list-group list-group-flush custom-list">
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Full Name:</span>
+                                <span class="text-primary">{{ hr_user.first_name }} {{ hr_user.last_name }}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Email:</span>
+                                <span class="text-primary">{{ hr_user.email }}</span>
+                            </li>
+                            {% if hr_user.phone %}
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Phone:</span>
+                                <span class="text-primary">{{ hr_user.phone }}</span>
+                            </li>
+                            {% endif %}
+                            {% if hr_user.gender %}
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Gender:</span>
+                                <span class="text-primary">{{ hr_user.gender }}</span>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                    <div class="col-md-6 mb-4">
+                        <h6 class="text-accent">System Information</h6>
+                        <ul class="list-group list-group-flush custom-list">
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Role:</span>
+                                <span class="text-primary">HR Administrator <span class="badge bg-accent text-dark ms-2">Fixed</span></span>
+                            </li>
+                            {% if hr_user.department %}
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Department:</span>
+                                <span class="text-primary">{{ hr_user.department }}</span>
+                            </li>
+                            {% endif %}
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-primary">Account Status:</span>
+                                <span class="badge bg-success">Active</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .custom-list .list-group-item {
+        background: transparent;
+        border-color: rgba(102, 252, 241, 0.1);
+        padding: 10px 15px;
+    }
+    
+    .feature-card {
+        background: var(--card-bg);
+        border: 1px solid var(--accent-color);
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+    }
+    
+    .custom-btn-primary {
+        background-color: rgba(102, 252, 241, 0.2);
+        border-color: var(--accent-color);
+        color: var(--accent-color);
+    }
+    
+    .custom-btn-primary:hover {
+        background-color: rgba(102, 252, 241, 0.3);
+        border-color: var(--accent-color);
+        color: var(--accent-color);
+    }
+    
+    .profile-picture {
+        border: 3px solid var(--accent-color);
+    }
+    
+    .custom-alert {
+        background-color: rgba(102, 252, 241, 0.1);
+        border-color: var(--accent-color);
+        color: var(--text-primary);
+    }
+    
+    .bg-accent {
+        background-color: var(--accent-color) !important;
+        color: var(--primary-dark) !important;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Profile picture upload handling
+        const profilePictureInput = document.getElementById('profile-picture-input');
+        const profilePictureForm = document.getElementById('profile-picture-form');
+        
+        profilePictureInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                const formData = new FormData(profilePictureForm);
+                
+                fetch('{% url "upload_hr_profile_picture" %}', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // Reload page to show new profile picture
+                        window.location.reload();
+                    } else {
+                        alert('Error uploading profile picture: ' + data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('An error occurred while uploading the profile picture.');
+                });
+            }
+        });
+    });
+</script>
+{% endblock %} 
